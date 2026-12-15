@@ -61,6 +61,7 @@ class CostMeter:
 
 
 MISTRAL_BASE_URL = "https://api.mistral.ai/v1"
+GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 
 
 def make_client(provider: str, max_retries: int = 8):
@@ -72,6 +73,11 @@ def make_client(provider: str, max_retries: int = 8):
         if not key:
             raise RuntimeError("MISTRAL_API_KEY absente : renseignez-la dans .env (clé gratuite sur console.mistral.ai).")
         return OpenAI(api_key=key, base_url=MISTRAL_BASE_URL, max_retries=max_retries)
+    if provider == "gemini":
+        key = os.getenv("GEMINI_API_KEY")
+        if not key:
+            raise RuntimeError("GEMINI_API_KEY absente : renseignez-la dans .env (clé gratuite sur aistudio.google.com).")
+        return OpenAI(api_key=key, base_url=GEMINI_BASE_URL, max_retries=max_retries)
     if not os.getenv("OPENAI_API_KEY"):
         raise RuntimeError("OPENAI_API_KEY absente : copiez .env.example en .env et renseignez la clé.")
     return OpenAI(max_retries=max_retries)
@@ -108,7 +114,7 @@ class OpenAIChat:
         limit = max_completion_tokens or self.max_completion_tokens
         kwargs: dict[str, Any] = {"model": self.model, "messages": messages}
         # Mistral ne connaît que max_tokens ; les modèles OpenAI récents attendent max_completion_tokens.
-        kwargs["max_tokens" if self.provider == "mistral" else "max_completion_tokens"] = limit
+        kwargs["max_completion_tokens" if self.provider == "openai" else "max_tokens"] = limit
         if tools:
             kwargs["tools"] = tools
         if json_mode:
@@ -126,8 +132,9 @@ class OpenAIChat:
         latency = time.perf_counter() - t0
         msg = resp.choices[0].message
         tool_calls = [
-            ToolCall(id=tc.id, name=tc.function.name, arguments=tc.function.arguments or "{}")
-            for tc in (msg.tool_calls or [])
+            ToolCall(id=tc.id or f"call_{n}_{int(time.time() * 1000)}", name=tc.function.name,
+                     arguments=tc.function.arguments or "{}")
+            for n, tc in enumerate(msg.tool_calls or [])
         ]
         usage = resp.usage
         return LLMResponse(

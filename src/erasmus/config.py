@@ -27,6 +27,9 @@ PROVIDERS = {
     # Mistral (clé gratuite, offre Experiment, cf. TP RAG). mistral-embed donne des cosinus élevés même entre textes sans
     # rapport : le seuil est désactivé par défaut (abstention par le prompt) ; à calibrer avec --ablation retrieval.
     "mistral": {"chat": "mistral-small-latest", "embed": "mistral-embed", "dense_min": "0.0", "min_interval": "1.2"},
+    # Gemini (clé gratuite Google AI Studio, ~10 requêtes/min sur l'offre gratuite) : CHAT_MODEL à vérifier avec
+    # `python scripts/list_models.py`, les noms de modèles changent souvent.
+    "gemini": {"chat": "gemini-2.5-flash", "embed": "gemini-embedding-001", "dense_min": "0.0", "min_interval": "6.5"},
 }
 
 
@@ -34,7 +37,10 @@ def _default_provider() -> str:
     explicit = os.getenv("LLM_PROVIDER", "").strip().lower()
     if explicit:
         return explicit
-    return "openai" if os.getenv("OPENAI_API_KEY") else ("mistral" if os.getenv("MISTRAL_API_KEY") else "openai")
+    for provider, key in (("openai", "OPENAI_API_KEY"), ("gemini", "GEMINI_API_KEY"), ("mistral", "MISTRAL_API_KEY")):
+        if os.getenv(key):
+            return provider
+    return "openai"
 
 
 def _env(name: str, default: str) -> str:
@@ -71,7 +77,8 @@ class Settings:
     # Agent : boucle bornée
     max_steps: int = int(_env("AGENT_MAX_STEPS", "8"))
     max_total_tokens: int = int(_env("AGENT_MAX_TOKENS", "30000"))
-    max_completion_tokens: int = int(_env("MAX_COMPLETION_TOKENS", "2000"))
+    # Les modèles Gemini récents « réfléchissent » et comptent ces tokens dans la limite : marge plus large.
+    max_completion_tokens: int = field(default_factory=lambda: int(_env("MAX_COMPLETION_TOKENS", "4096" if _default_provider() == "gemini" else "2000")))
 
     # Date « métier » (fenêtre de candidature, validité des certificats). Vide = date du jour.
     app_today: str = _env("APP_TODAY", "")

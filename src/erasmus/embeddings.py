@@ -93,10 +93,11 @@ class HashingEmbedder:
 
 
 def make_embedder(settings, limiter=None):
-    if settings.embedding_backend in ("openai", "mistral"):
+    if settings.embedding_backend in ("openai", "mistral", "gemini"):
         model = settings.openai_embedding_model
         if settings.embedding_backend != settings.provider and not os.getenv("EMBEDDING_MODEL"):
-            model = {"openai": "text-embedding-3-small", "mistral": "mistral-embed"}[settings.embedding_backend]
+            model = {"openai": "text-embedding-3-small", "mistral": "mistral-embed",
+                     "gemini": "gemini-embedding-001"}[settings.embedding_backend]
         return OpenAIEmbedder(model, settings.embedding_backend, limiter)
     if settings.embedding_backend == "local":
         return LocalEmbedder(settings.local_embedding_model)

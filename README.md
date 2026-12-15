@@ -28,11 +28,13 @@ Le fichier `.env` est dans `.gitignore` : **ne jamais commiter la clé**. Deux f
 | `LLM_PROVIDER` | Clé | Chat | Embeddings |
 |---|---|---|---|
 | `openai` | `OPENAI_API_KEY` (enseignant) | `gpt-6-luna` (seul modèle autorisé, imposé par `config.py`) | `text-embedding-3-small` |
-| `mistral` | `MISTRAL_API_KEY` (gratuite, console.mistral.ai) | `mistral-small-latest` | `mistral-embed` |
+| `gemini` | `GEMINI_API_KEY` (gratuite, aistudio.google.com) | `gemini-2.5-flash` par défaut (`CHAT_MODEL`) | `gemini-embedding-001` |
+| `mistral` | `MISTRAL_API_KEY` (pay-as-you-go) | `mistral-small-latest` | `mistral-embed` |
 
-La clé OpenAI de l'enseignant ayant expiré, les résultats de `results/` ont été produits avec **Mistral** (à préciser
-dans le rapport). Avec l'offre gratuite de Mistral, le débit est limité : le code espace les appels de 1,2 s et réessaie
-en cas d'erreur 429, donc l'évaluation complète prend du temps. Embeddings sans API : `EMBEDDING_BACKEND=local`
+La clé OpenAI de l'enseignant ayant expiré, les résultats de `results/` ont été produits avec **Gemini** (offre gratuite,
+à préciser dans le rapport). `python scripts/list_models.py` liste les modèles accessibles avec la clé. L'offre gratuite
+limite le débit : le code espace les appels de 6,5 s et réessaie en cas d'erreur 429, donc l'évaluation complète prend
+du temps (de l'ordre d'une heure ou plus). Embeddings sans API : `EMBEDDING_BACKEND=local`
 (installer `sentence-transformers`).
 
 ## Utilisation
