@@ -13,7 +13,7 @@ from . import rules
 from .agent import Agent, AgentRun
 from .config import CORPUS_DIR, INDEX_DIR, STATE_DIR, STATE_INIT_DIR, TRACES_DIR, get_settings
 from .embeddings import make_embedder
-from .llm import CostMeter, FakeChat, OpenAIChat
+from .llm import CostMeter, FakeChat, OpenAIChat, RateLimiter
 from .prompts import AGENT_SYSTEM, LEVEL0_SYSTEM, LEVEL1_SYSTEM
 from .retrieval import Index, Retriever
 from .state import StateStore
@@ -62,8 +62,10 @@ class Assistant:
         if fake:
             self.s.embedding_backend = "hashing"
             self.s.dense_min_score = 0.05
-        self.llm = llm or (FakeChat() if fake else OpenAIChat(self.s.chat_model, self.s.max_completion_tokens))
-        self.index = Index(self.s, make_embedder(self.s), CORPUS_DIR, INDEX_DIR)
+        limiter = RateLimiter(self.s.min_interval_s)
+        self.llm = llm or (FakeChat() if fake else OpenAIChat(self.s.chat_model, self.s.max_completion_tokens,
+                                                              self.s.provider, limiter))
+        self.index = Index(self.s, make_embedder(self.s, limiter), CORPUS_DIR, INDEX_DIR)
         self.retriever = Retriever(self.index, self.llm)
         self.store = StateStore(state_dir or STATE_DIR, STATE_INIT_DIR)
         self.agent = Agent(self.llm, self.s)

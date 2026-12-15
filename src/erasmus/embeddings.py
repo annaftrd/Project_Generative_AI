@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import math
 import re
 import unicodedata
@@ -17,19 +18,21 @@ def _normalize(m: np.ndarray) -> np.ndarray:
 
 
 class OpenAIEmbedder:
-    """text-embedding-3-small : multilingue, 1536 dimensions, peu coûteux (modèle du TP RAG)."""
+    """text-embedding-3-small (OpenAI, 1536 dim.) ou mistral-embed (Mistral, 1024 dim.) : multilingues (cf. TP RAG)."""
 
-    def __init__(self, model: str = "text-embedding-3-small"):
-        from openai import OpenAI
+    def __init__(self, model: str = "text-embedding-3-small", provider: str = "openai", limiter=None):
+        from .llm import RateLimiter, make_client
 
-        self.client = OpenAI(max_retries=5)
+        self.client = make_client(provider)
         self.model = model
-        self.name = f"openai:{model}"
+        self.name = f"{provider}:{model}"
+        self.limiter = limiter or RateLimiter()
 
     def embed(self, texts: list[str], is_query: bool = False) -> np.ndarray:
         out = []
-        for i in range(0, len(texts), 64):
-            resp = self.client.embeddings.create(model=self.model, input=texts[i:i + 64])
+        for i in range(0, len(texts), 32):
+            self.limiter.wait()
+            resp = self.client.embeddings.create(model=self.model, input=texts[i:i + 32])
             out.extend(d.embedding for d in resp.data)
         return _normalize(np.array(out, dtype=np.float32))
 
@@ -89,9 +92,12 @@ class HashingEmbedder:
         return _normalize(m)
 
 
-def make_embedder(settings):
-    if settings.embedding_backend == "openai":
-        return OpenAIEmbedder(settings.openai_embedding_model)
+def make_embedder(settings, limiter=None):
+    if settings.embedding_backend in ("openai", "mistral"):
+        model = settings.openai_embedding_model
+        if settings.embedding_backend != settings.provider and not os.getenv("EMBEDDING_MODEL"):
+            model = {"openai": "text-embedding-3-small", "mistral": "mistral-embed"}[settings.embedding_backend]
+        return OpenAIEmbedder(model, settings.embedding_backend, limiter)
     if settings.embedding_backend == "local":
         return LocalEmbedder(settings.local_embedding_model)
     if settings.embedding_backend == "hashing":

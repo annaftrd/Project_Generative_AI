@@ -19,8 +19,22 @@ INDEX_DIR = ROOT / "index"
 TRACES_DIR = ROOT / "traces"
 RESULTS_DIR = ROOT / "results"
 
-# Consigne de l'enseignant : seul le modèle de chat gpt-6-luna est autorisé avec la clé fournie.
+# Consigne de l'enseignant : avec la clé OpenAI fournie, seul le modèle de chat gpt-6-luna est autorisé.
 ALLOWED_CHAT_MODEL = "gpt-6-luna"
+# Fournisseurs : modèle de chat et d'embeddings par défaut, seuil d'abstention dense par défaut.
+PROVIDERS = {
+    "openai": {"chat": ALLOWED_CHAT_MODEL, "embed": "text-embedding-3-small", "dense_min": "0.30", "min_interval": "0"},
+    # Mistral (clé gratuite, offre Experiment, cf. TP RAG). mistral-embed donne des cosinus élevés même entre textes sans
+    # rapport : le seuil est désactivé par défaut (abstention par le prompt) ; à calibrer avec --ablation retrieval.
+    "mistral": {"chat": "mistral-small-latest", "embed": "mistral-embed", "dense_min": "0.0", "min_interval": "1.2"},
+}
+
+
+def _default_provider() -> str:
+    explicit = os.getenv("LLM_PROVIDER", "").strip().lower()
+    if explicit:
+        return explicit
+    return "openai" if os.getenv("OPENAI_API_KEY") else ("mistral" if os.getenv("MISTRAL_API_KEY") else "openai")
 
 
 def _env(name: str, default: str) -> str:
@@ -30,11 +44,15 @@ def _env(name: str, default: str) -> str:
 
 @dataclass
 class Settings:
-    chat_model: str = field(default_factory=lambda: _env("CHAT_MODEL", ALLOWED_CHAT_MODEL))
-    # Embeddings : "openai" (text-embedding-3-small, comme dans le TP RAG), "local"
+    provider: str = field(default_factory=_default_provider)
+    chat_model: str = field(default_factory=lambda: _env("CHAT_MODEL", PROVIDERS.get(_default_provider(), PROVIDERS["openai"])["chat"]))
+    # Embeddings : "openai" (text-embedding-3-small, comme dans le TP RAG), "mistral" (mistral-embed), "local"
     # (sentence-transformers, sans API) ou "hashing" (TF-IDF haché, hors ligne, pour les tests).
-    embedding_backend: str = field(default_factory=lambda: _env("EMBEDDING_BACKEND", "openai"))
-    openai_embedding_model: str = field(default_factory=lambda: _env("EMBEDDING_MODEL", "text-embedding-3-small"))
+    # Par défaut : celui du fournisseur de chat.
+    embedding_backend: str = field(default_factory=lambda: _env("EMBEDDING_BACKEND", _default_provider()))
+    openai_embedding_model: str = field(default_factory=lambda: _env("EMBEDDING_MODEL", PROVIDERS.get(_default_provider(), PROVIDERS["openai"])["embed"]))
+    # Délai minimal entre deux appels d'API (l'offre gratuite de Mistral limite le débit).
+    min_interval_s: float = field(default_factory=lambda: float(_env("LLM_MIN_INTERVAL", PROVIDERS.get(_default_provider(), PROVIDERS["openai"])["min_interval"])))
     local_embedding_model: str = field(default_factory=lambda: _env("LOCAL_EMBEDDING_MODEL", "intfloat/multilingual-e5-small"))
 
     # Découpage (justifié par l'ablation `python eval.py --ablation chunking`)
@@ -45,7 +63,7 @@ class Settings:
     top_k: int = int(_env("TOP_K", "5"))
     n_candidates: int = int(_env("N_CANDIDATES", "15"))
     # Seuil d'abstention sur la similarité cosinus (niveau 1 / 2). Dépend du modèle d'embeddings.
-    dense_min_score: float = float(_env("DENSE_MIN_SCORE", "0.30"))
+    dense_min_score: float = field(default_factory=lambda: float(_env("DENSE_MIN_SCORE", PROVIDERS.get(_default_provider(), PROVIDERS["openai"])["dense_min"])))
     # Seuil d'abstention sur la note du reranker LLM (0 à 3) pour le niveau 3.
     rerank_min_score: int = int(_env("RERANK_MIN_SCORE", "1"))
     use_hyde: bool = _env("USE_HYDE", "false").lower() == "true"
@@ -59,11 +77,13 @@ class Settings:
     app_today: str = _env("APP_TODAY", "")
 
     def __post_init__(self) -> None:
-        if self.chat_model != ALLOWED_CHAT_MODEL:
+        if self.provider not in PROVIDERS:
+            raise ValueError(f"LLM_PROVIDER inconnu : {self.provider!r} (attendu : {', '.join(PROVIDERS)}).")
+        if self.provider == "openai" and self.chat_model != ALLOWED_CHAT_MODEL:
             raise ValueError(
-                f"CHAT_MODEL={self.chat_model!r} : seul {ALLOWED_CHAT_MODEL!r} est autorisé pour ce projet."
+                f"CHAT_MODEL={self.chat_model!r} : avec la clé OpenAI, seul {ALLOWED_CHAT_MODEL!r} est autorisé."
             )
-        if self.dense_min_score == 0.30 and self.embedding_backend == "hashing" and not os.getenv("DENSE_MIN_SCORE"):
+        if self.embedding_backend == "hashing" and not os.getenv("DENSE_MIN_SCORE"):
             self.dense_min_score = 0.05  # les scores TF-IDF hachés sont plus bas
 
 

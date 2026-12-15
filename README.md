@@ -20,13 +20,20 @@ service des relations internationales**, action irréversible qui attend la conf
 python -m venv .venv
 source .venv/bin/activate          # Windows : .venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env               # puis renseigner OPENAI_API_KEY (clé de l'enseignant)
+cp .env.example .env               # puis renseigner une clé (voir ci-dessous)
 ```
 
-Le fichier `.env` est dans `.gitignore` : **ne jamais commiter la clé**. Seul le modèle de chat `gpt-6-luna` est autorisé ;
-le code refuse tout autre modèle (`config.py`). Les embeddings utilisent `text-embedding-3-small`, comme dans le TP RAG ;
-si la clé ne les autorise pas, mettre `EMBEDDING_BACKEND=local` (modèle ouvert `multilingual-e5-small`, installer
-`sentence-transformers`).
+Le fichier `.env` est dans `.gitignore` : **ne jamais commiter la clé**. Deux fournisseurs, comme dans le TP RAG :
+
+| `LLM_PROVIDER` | Clé | Chat | Embeddings |
+|---|---|---|---|
+| `openai` | `OPENAI_API_KEY` (enseignant) | `gpt-6-luna` (seul modèle autorisé, imposé par `config.py`) | `text-embedding-3-small` |
+| `mistral` | `MISTRAL_API_KEY` (gratuite, console.mistral.ai) | `mistral-small-latest` | `mistral-embed` |
+
+La clé OpenAI de l'enseignant ayant expiré, les résultats de `results/` ont été produits avec **Mistral** (à préciser
+dans le rapport). Avec l'offre gratuite de Mistral, le débit est limité : le code espace les appels de 1,2 s et réessaie
+en cas d'erreur 429, donc l'évaluation complète prend du temps. Embeddings sans API : `EMBEDDING_BACKEND=local`
+(installer `sentence-transformers`).
 
 ## Utilisation
 

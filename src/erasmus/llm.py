@@ -24,7 +24,7 @@ class LLMResponse:
     latency_s: float
 
     def assistant_message(self) -> dict[str, Any]:
-        msg: dict[str, Any] = {"role": "assistant", "content": self.content or ""}
+        msg: dict[str, Any] = {"role": "assistant", "content": self.content or ("" if not self.tool_calls else None)}
         if self.tool_calls:
             msg["tool_calls"] = [
                 {"id": tc.id, "type": "function", "function": {"name": tc.name, "arguments": tc.arguments}}
@@ -60,29 +60,60 @@ class CostMeter:
         return self.prompt_tokens + self.completion_tokens
 
 
+MISTRAL_BASE_URL = "https://api.mistral.ai/v1"
+
+
+def make_client(provider: str, max_retries: int = 8):
+    """Client SDK OpenAI ; l'API de Mistral est compatible (même format de chat, d'outils et d'embeddings)."""
+    from openai import OpenAI
+
+    if provider == "mistral":
+        key = os.getenv("MISTRAL_API_KEY")
+        if not key:
+            raise RuntimeError("MISTRAL_API_KEY absente : renseignez-la dans .env (clé gratuite sur console.mistral.ai).")
+        return OpenAI(api_key=key, base_url=MISTRAL_BASE_URL, max_retries=max_retries)
+    if not os.getenv("OPENAI_API_KEY"):
+        raise RuntimeError("OPENAI_API_KEY absente : copiez .env.example en .env et renseignez la clé.")
+    return OpenAI(max_retries=max_retries)
+
+
+class RateLimiter:
+    """Espace les appels d'au moins `min_interval` secondes (partagé entre chat et embeddings)."""
+
+    def __init__(self, min_interval: float = 0.0):
+        self.min_interval = min_interval
+        self._last = 0.0
+
+    def wait(self) -> None:
+        if self.min_interval > 0:
+            delay = self._last + self.min_interval - time.monotonic()
+            if delay > 0:
+                time.sleep(delay)
+            self._last = time.monotonic()
+
+
 class OpenAIChat:
-    """Appel au modèle de chat. Pas de température fixée : certains modèles récents la refusent."""
+    """Appel au modèle de chat (OpenAI ou Mistral). Pas de température fixée : certains modèles récents la refusent."""
 
-    def __init__(self, model: str, max_completion_tokens: int = 2000, max_retries: int = 5):
-        from openai import OpenAI
-
-        if not os.getenv("OPENAI_API_KEY"):
-            raise RuntimeError("OPENAI_API_KEY absente : copiez .env.example en .env et renseignez la clé.")
-        self.client = OpenAI(max_retries=max_retries)
+    def __init__(self, model: str, max_completion_tokens: int = 2000, provider: str = "openai",
+                 limiter: RateLimiter | None = None):
+        self.client = make_client(provider)
+        self.provider = provider
         self.model = model
         self.max_completion_tokens = max_completion_tokens
+        self.limiter = limiter or RateLimiter()
 
     def chat(self, messages: list[dict], tools: list[dict] | None = None, json_mode: bool = False,
              max_completion_tokens: int | None = None) -> LLMResponse:
-        kwargs: dict[str, Any] = {
-            "model": self.model,
-            "messages": messages,
-            "max_completion_tokens": max_completion_tokens or self.max_completion_tokens,
-        }
+        limit = max_completion_tokens or self.max_completion_tokens
+        kwargs: dict[str, Any] = {"model": self.model, "messages": messages}
+        # Mistral ne connaît que max_tokens ; les modèles OpenAI récents attendent max_completion_tokens.
+        kwargs["max_tokens" if self.provider == "mistral" else "max_completion_tokens"] = limit
         if tools:
             kwargs["tools"] = tools
         if json_mode:
             kwargs["response_format"] = {"type": "json_object"}
+        self.limiter.wait()
         t0 = time.perf_counter()
         try:
             resp = self.client.chat.completions.create(**kwargs)

@@ -212,6 +212,7 @@ def ablation_retrieval(a: Assistant, tests: list[dict], out: Path) -> None:
     lines = ["| Recherche | Recall@1 | Recall@5 | MRR | Confiance sur cas absents | Tokens LLM / requête | Latence moy. |",
              "|---|---|---|---|---|---|---|"]
     rows = []
+    best_doc, best_abs = [], []
     for mode, hyde in configs:
         r1, r5, rr, lat, toks, conf_abs = [], [], [], [], [], []
         for t in docs + absent:
@@ -220,6 +221,8 @@ def ablation_retrieval(a: Assistant, tests: list[dict], out: Path) -> None:
             res = a.retriever.search(t["question"], mode=mode, meter=meter, use_hyde=hyde)
             lat.append(time.perf_counter() - t0)
             toks.append(meter.total_tokens)
+            if mode == "dense":
+                (best_doc if t["type"] == "doc" else best_abs).append(res.info["best_dense"])
             if t["type"] == "doc":
                 r1.append(M.recall_at_k(res.ids, t["gold"], 1)); r5.append(M.recall_at_k(res.ids, t["gold"], 5))
                 rr.append(M.reciprocal_rank(res.ids, t["gold"]))
@@ -233,7 +236,13 @@ def ablation_retrieval(a: Assistant, tests: list[dict], out: Path) -> None:
                      f"{fmt(row['confiance_absents'], True)} | {fmt(row['tokens'])} | {row['latence_s']:.2f} s |")
         print(lines[-1])
     lines += ["", "Confiance sur cas absents : part des questions hors corpus pour lesquelles la recherche passe le seuil "
-              "(plus bas = meilleure abstention)."]
+              "(plus bas = meilleure abstention).", "",
+              f"Calibration du seuil dense (DENSE_MIN_SCORE, actuellement {a.s.dense_min_score}) : meilleure similarité "
+              f"cosinus, questions avec réponse : min {min(best_doc):.3f} / moyenne {_mean(best_doc):.3f} ; "
+              f"questions sans réponse : moyenne {_mean(best_abs):.3f} / max {max(best_abs):.3f}. "
+              "Un seuil entre le max des absentes et le min des questions avec réponse sépare les deux ; s'ils se "
+              "chevauchent, choisir un seuil qui ne crée pas de fausse abstention."]
+    print("\n".join(lines[-1:]))
     (out / "ablation_retrieval.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     (out / "ablation_retrieval.json").write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -285,7 +294,7 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     a = Assistant(settings=settings, fake=args.fake, traces_dir=out / "traces")
     tests = load_tests(Path(args.tests), args.types, args.limit)
-    meta = {"date": time.strftime("%Y-%m-%d %H:%M"), "model": getattr(a.llm, "model", "?"),
+    meta = {"date": time.strftime("%Y-%m-%d %H:%M"), "provider": settings.provider, "model": getattr(a.llm, "model", "?"),
             "embeddings": a.index.embedder.name, "n_tests": len(tests), "eval_today": EVAL_TODAY,
             "trials": args.trials, "chunk_max_chars": settings.chunk_max_chars, "top_k": settings.top_k}
 
