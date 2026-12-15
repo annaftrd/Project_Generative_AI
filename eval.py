@@ -281,6 +281,8 @@ def main() -> None:
     p.add_argument("--limit", type=int)
     p.add_argument("--judge", action="store_true", help="ajoute le juge LLM (exactitude, fidélité)")
     p.add_argument("--ablation", choices=["retrieval", "chunking"])
+    p.add_argument("--summary-only", action="store_true",
+                   help="refait le tableau à partir des results/raw_level*.jsonl déjà produits (aucun appel d'API)")
     p.add_argument("--fake", action="store_true", help="faux LLM + embeddings hors ligne (test de plomberie)")
     p.add_argument("--tests", default=str(ROOT / "tests.jsonl"))
     p.add_argument("--out", default=str(RESULTS_DIR))
@@ -292,6 +294,16 @@ def main() -> None:
     if args.fake:
         out = out / "fake"
     out.mkdir(parents=True, exist_ok=True)
+    if args.summary_only:
+        # Permet de lancer les niveaux séparément (quotas d'API) puis d'assembler un seul tableau.
+        summaries = []
+        for level in sorted(int(p.stem[-1]) for p in out.glob("raw_level*.jsonl")):
+            raw = [json.loads(l) for l in (out / f"raw_level{level}.jsonl").read_text(encoding="utf-8").splitlines() if l]
+            summaries.append(summarize(level, raw, args.trials))
+        meta = {"date": time.strftime("%Y-%m-%d %H:%M"), "provider": settings.provider, "model": settings.chat_model,
+                "embeddings": f"{settings.embedding_backend}:{settings.openai_embedding_model}", "eval_today": EVAL_TODAY,
+                "trials": args.trials, "assembled_from_raw": True}
+        return write_summary(summaries, args.trials, out, meta)
     a = Assistant(settings=settings, fake=args.fake, traces_dir=out / "traces")
     tests = load_tests(Path(args.tests), args.types, args.limit)
     meta = {"date": time.strftime("%Y-%m-%d %H:%M"), "provider": settings.provider, "model": getattr(a.llm, "model", "?"),

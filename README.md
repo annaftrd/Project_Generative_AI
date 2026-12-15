@@ -47,6 +47,7 @@ python scripts/calibrate_judge.py export   # 20 cas à annoter à la main, puis 
 python eval.py --ablation retrieval     # dense / BM25 / hybride / + rerank / + HyDE (Recall@1, @5, MRR, coût)
 python eval.py --ablation chunking      # taille des chunks, par section ou taille fixe
 python -m pytest unit_tests             # 20 tests hors ligne (faux LLM) : règles, confirmation, boucle bornée, oracle des tâches
+python eval.py --levels 2 && python eval.py --summary-only   # niveaux lancés séparément (quotas), puis tableau unique
 python eval.py --fake                   # vérifie toute la chaîne sans clé ni réseau (chiffres sans valeur)
 streamlit run app.py -- --fake          # démo de l'interface sans clé
 ```
