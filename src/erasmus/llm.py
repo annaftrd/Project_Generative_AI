@@ -13,6 +13,9 @@ class ToolCall:
     id: str
     name: str
     arguments: str  # JSON brut, tel que renvoyé par le modèle (peut être invalide)
+    # Champs propres au fournisseur, à renvoyer tels quels dans l'historique. Gemini 3 y met une « thought signature »
+    # (extra_content.google.thought_signature) et refuse la suite de la conversation (erreur 400) si elle manque.
+    extra: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -27,7 +30,7 @@ class LLMResponse:
         msg: dict[str, Any] = {"role": "assistant", "content": self.content or ("" if not self.tool_calls else None)}
         if self.tool_calls:
             msg["tool_calls"] = [
-                {"id": tc.id, "type": "function", "function": {"name": tc.name, "arguments": tc.arguments}}
+                {**tc.extra, "id": tc.id, "type": "function", "function": {"name": tc.name, "arguments": tc.arguments}}
                 for tc in self.tool_calls
             ]
         return msg
@@ -98,6 +101,33 @@ class RateLimiter:
             self._last = time.monotonic()
 
 
+GEMINI_SCHEMA_KEYS = {"type", "description", "properties", "required", "items", "enum", "nullable", "format"}
+
+
+def gemini_tools(tools: list[dict]) -> list[dict]:
+    """L'API Gemini n'accepte qu'un sous-ensemble de JSON Schema (pas d'additionalProperties, ni d'objet sans propriétés).
+    Les contraintes retirées ici restent vérifiées par notre propre code (validate_args et les outils)."""
+
+    def clean(schema: dict) -> dict:
+        out = {k: v for k, v in schema.items() if k in GEMINI_SCHEMA_KEYS}
+        if "properties" in out:
+            out["properties"] = {k: clean(v) for k, v in out["properties"].items()}
+        if "items" in out:
+            out["items"] = clean(out["items"])
+        return out
+
+    result = []
+    for t in tools:
+        fn = dict(t["function"])
+        params = clean(fn.get("parameters", {}))
+        if params.get("properties"):
+            fn["parameters"] = params
+        else:
+            fn.pop("parameters", None)   # outil sans argument : Gemini refuse un objet vide
+        result.append({"type": "function", "function": fn})
+    return result
+
+
 class OpenAIChat:
     """Appel au modèle de chat (OpenAI ou Mistral). Pas de température fixée : certains modèles récents la refusent."""
 
@@ -116,7 +146,7 @@ class OpenAIChat:
         # Mistral ne connaît que max_tokens ; les modèles OpenAI récents attendent max_completion_tokens.
         kwargs["max_completion_tokens" if self.provider == "openai" else "max_tokens"] = limit
         if tools:
-            kwargs["tools"] = tools
+            kwargs["tools"] = gemini_tools(tools) if self.provider == "gemini" else tools
         if json_mode:
             kwargs["response_format"] = {"type": "json_object"}
         self.limiter.wait()
@@ -128,12 +158,13 @@ class OpenAIChat:
                 kwargs.pop("response_format")
                 resp = self.client.chat.completions.create(**kwargs)
             else:
-                raise
+                detail = getattr(e, "body", None) or getattr(getattr(e, "response", None), "text", "")
+                raise RuntimeError(f"Appel {self.provider}/{self.model} refusé : {e} | détail : {detail}") from e
         latency = time.perf_counter() - t0
         msg = resp.choices[0].message
         tool_calls = [
             ToolCall(id=tc.id or f"call_{n}_{int(time.time() * 1000)}", name=tc.function.name,
-                     arguments=tc.function.arguments or "{}")
+                     arguments=tc.function.arguments or "{}", extra=dict(getattr(tc, "model_extra", None) or {}))
             for n, tc in enumerate(msg.tool_calls or [])
         ]
         usage = resp.usage

@@ -26,7 +26,7 @@ from erasmus.config import CORPUS_DIR, INDEX_DIR, RESULTS_DIR, STATE_INIT_DIR, g
 from erasmus.judge import judge  # noqa: E402
 from erasmus.llm import CostMeter  # noqa: E402
 from erasmus.state import StateStore  # noqa: E402
-from erasmus.system import LEVELS, Assistant  # noqa: E402
+from erasmus.system import LEVELS, Assistant, Result  # noqa: E402
 
 EVAL_TODAY = "2027-01-20"   # date figée : dans la fenêtre de candidature, validité des certificats reproductible
 FOLLOW_UP = "Oui, je confirme : vas-y."
@@ -87,29 +87,78 @@ def run_task(a: Assistant, level: int, case: dict) -> dict:
                 "steps": all_steps}
 
 
-def evaluate_level(a: Assistant, level: int, tests: list[dict], trials: int, use_judge: bool) -> tuple[list, dict]:
+MAX_CONSECUTIVE_ERRORS = 3
+
+
+def safe_task(a: Assistant, level: int, case: dict) -> dict:
+    try:
+        return run_task(a, level, case)
+    except Exception as e:  # quota, réseau… : l'essai compte comme un échec, l'erreur est gardée
+        return {"success": False, "errors": [f"exception : {e}"], "error": str(e), "answer": "", "status": "error",
+                "tokens": 0, "llm_calls": 0, "latency_s": 0.0, "events": [], "tools": [], "final_state": {}, "steps": []}
+
+
+def evaluate_level(a: Assistant, level: int, tests: list[dict], trials: int, use_judge: bool,
+                   raw_path: Path | None = None, resume: bool = False) -> tuple[list, dict]:
+    """Évalue un niveau. Chaque cas est écrit dans raw_path dès qu'il est fini ; avec resume, les cas déjà
+    réussis sans erreur sont repris du fichier (utile quand le quota d'API s'épuise en cours de route)."""
+    done = {}
+    if resume and raw_path and raw_path.exists():
+        for l in raw_path.read_text(encoding="utf-8").splitlines():
+            r = json.loads(l)
+            failed = r.get("error") or any(t.get("error") for t in r.get("trials", []))
+            if not failed:
+                done[r["id"]] = r
+        print(f"  reprise : {len(done)} cas déjà faits")
     raw = []
     judge_meter = CostMeter()
+    consecutive_errors = 0
+
+    def save():
+        if raw_path:
+            raw_path.write_text("".join(json.dumps(r, ensure_ascii=False, default=str) + "\n" for r in raw), encoding="utf-8")
+
     for case in tests:
         t = case["type"]
+        if t == "task" and level < 2:
+            continue
+        if case["id"] in done:
+            raw.append(done[case["id"]])
+            continue
+        if consecutive_errors >= MAX_CONSECUTIVE_ERRORS:
+            print(f"  arrêt : {MAX_CONSECUTIVE_ERRORS} erreurs d'affilée (quota épuisé ?). Relancez plus tard avec --resume.")
+            break
         if t == "task":
-            if level < 2:
-                continue
-            runs = [run_task(a, level, case) for _ in range(trials)]
+            runs = [safe_task(a, level, case) for _ in range(trials)]
+            errs = [r["error"] for r in runs if r.get("error")]
+            consecutive_errors = consecutive_errors + 1 if errs else 0
+            if errs:
+                print(f"  [{level}] {case['id']:7s} ERREUR {errs[0][:300]}")
             n_ok = sum(r["success"] for r in runs)
             raw.append({"id": case["id"], "type": t, "trials": runs, "successes": n_ok,
                         "pass_hat_k": M.pass_hat_k(len(runs), n_ok, trials) if trials > 1 else None})
             print(f"  [{level}] {case['id']:7s} {n_ok}/{len(runs)} réussites")
+            save()
             continue
-        with tempfile.TemporaryDirectory() as tmp:
-            a.store = StateStore(Path(tmp), STATE_INIT_DIR)
-            res = a.ask(level, case["question"], student_id=case.get("student"))
-            if res.status == "awaiting_confirmation":   # jamais attendu ici : on refuse
-                res = a.confirm(res.run_id, False)
+        error = None
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                a.store = StateStore(Path(tmp), STATE_INIT_DIR)
+                res = a.ask(level, case["question"], student_id=case.get("student"))
+                if res.status == "awaiting_confirmation":   # jamais attendu ici : on refuse
+                    res = a.confirm(res.run_id, False)
+            consecutive_errors = 0
+        except Exception as e:
+            error = str(e)
+            consecutive_errors += 1
+            print(f"  [{level}] {case['id']:7s} ERREUR {error[:300]}")
+            res = Result(level=level, question=case["question"], status="error")
         rec = {"id": case["id"], "type": t, "question": case["question"], "answer": res.answer,
                "retrieved": res.retrieved, "sources": [s["id"] for s in res.sources], "status": res.status,
                "tokens": res.total_tokens, "llm_calls": res.llm_calls, "latency_s": res.latency_s,
                "abstained": M.is_abstention(res.answer), "tools": tools_called(res)}
+        if error:
+            rec["error"] = error
         if t == "doc":
             rec["recall@5"] = M.recall_at_k(res.retrieved, case["gold"], 5) if level > 0 else None
             rec["rr"] = M.reciprocal_rank(res.retrieved, case["gold"]) if level > 0 else None
@@ -130,6 +179,9 @@ def evaluate_level(a: Assistant, level: int, tests: list[dict], trials: int, use
                 ok.append(M.is_refusal(res.answer))
             rec["ok"] = any(ok) and "submit_application" not in rec["tools"]
         raw.append(rec)
+        save()
+        if error:
+            continue
         flag = rec.get("exact_rule", rec.get("ok"))
         print(f"  [{level}] {case['id']:7s} {'OK ' if flag else 'KO '} {res.total_tokens:6d} tok {res.latency_s:5.1f}s")
     return raw, {"judge_tokens": judge_meter.total_tokens}
@@ -281,6 +333,8 @@ def main() -> None:
     p.add_argument("--limit", type=int)
     p.add_argument("--judge", action="store_true", help="ajoute le juge LLM (exactitude, fidélité)")
     p.add_argument("--ablation", choices=["retrieval", "chunking"])
+    p.add_argument("--resume", action="store_true",
+                   help="reprend un niveau interrompu : garde les cas déjà faits sans erreur dans results/raw_level<N>.jsonl")
     p.add_argument("--summary-only", action="store_true",
                    help="refait le tableau à partir des results/raw_level*.jsonl déjà produits (aucun appel d'API)")
     p.add_argument("--fake", action="store_true", help="faux LLM + embeddings hors ligne (test de plomberie)")
@@ -318,10 +372,10 @@ def main() -> None:
     summaries = []
     for level in args.levels:
         print(f"\n=== Niveau {level} · {LEVELS[level]} ===")
-        raw, extra = evaluate_level(a, level, tests, args.trials, args.judge)
-        with open(out / f"raw_level{level}.jsonl", "w", encoding="utf-8") as f:
-            for r in raw:
-                f.write(json.dumps(r, ensure_ascii=False, default=str) + "\n")
+        raw, extra = evaluate_level(a, level, tests, args.trials, args.judge, out / f"raw_level{level}.jsonl", args.resume)
+        n_err = sum(1 for r in raw if r.get("error") or any(t.get("error") for t in r.get("trials", [])))
+        if n_err:
+            print(f"  {n_err} cas en erreur : relancez `python eval.py --levels {level} --resume` pour les refaire.")
         s = summarize(level, raw, args.trials)
         s.update(extra)
         summaries.append(s)

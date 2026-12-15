@@ -148,3 +148,13 @@ def test_metrics():
     assert rrf([[1, 2, 3], [3, 1]])[0][0] == 1
     bm = BM25(["bourse erasmus suede", "logement dublin"])
     assert bm.scores("logement à Dublin")[1] > 0
+
+
+def test_gemini_tool_schemas():
+    from erasmus.llm import gemini_tools
+    from erasmus.tools import TOOLS
+    out = gemini_tools([t.schema() for t in TOOLS.values()])
+    text = json.dumps(out)
+    assert "additionalProperties" not in text and "minimum" not in text
+    no_params = [t["function"]["name"] for t in out if "parameters" not in t["function"]]
+    assert no_params == ["get_my_application"]
