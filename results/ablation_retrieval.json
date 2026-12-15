@@ -1,0 +1,47 @@
+[
+  {
+    "mode": "dense",
+    "recall@1": 0.9285714285714286,
+    "recall@5": 1.0,
+    "mrr": 0.9642857142857143,
+    "confiance_absents": 1.0,
+    "tokens": 0.0,
+    "latence_s": 4.380313955881695
+  },
+  {
+    "mode": "bm25",
+    "recall@1": 0.8214285714285714,
+    "recall@5": 1.0,
+    "mrr": 0.9047619047619048,
+    "confiance_absents": 1.0,
+    "tokens": 0.0,
+    "latence_s": 4.499505749999491
+  },
+  {
+    "mode": "hybrid",
+    "recall@1": 0.9642857142857143,
+    "recall@5": 1.0,
+    "mrr": 0.9821428571428571,
+    "confiance_absents": 1.0,
+    "tokens": 0.0,
+    "latence_s": 4.498616008824149
+  },
+  {
+    "mode": "hybrid_rerank",
+    "recall@1": 1.0,
+    "recall@5": 1.0,
+    "mrr": 1.0,
+    "confiance_absents": 0.16666666666666666,
+    "tokens": 1614.5294117647059,
+    "latence_s": 9.651507600000889
+  },
+  {
+    "mode": "hybrid_rerank + HyDE",
+    "recall@1": 1.0,
+    "recall@5": 1.0,
+    "mrr": 1.0,
+    "confiance_absents": 0.16666666666666666,
+    "tokens": 1877.7941176470588,
+    "latence_s": 20.193526064704844
+  }
+]
