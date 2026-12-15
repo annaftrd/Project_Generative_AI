@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import statistics
 import sys
 import tempfile
@@ -215,7 +216,7 @@ def summarize(level: int, raw: list[dict], trials: int) -> dict:
         "tokens_par_requete": _mean([r["tokens"] for r in requests]),
         "appels_llm_par_requete": _mean([r["llm_calls"] for r in requests]),
         "latence_moy_s": _mean(lat),
-        "latence_p95_s": sorted(lat)[max(0, int(0.95 * len(lat)) - 1)] if lat else None,
+        "latence_p95_s": sorted(lat)[max(0, math.ceil(0.95 * len(lat)) - 1)] if lat else None,  # rang le plus proche
     }
     return s
 
