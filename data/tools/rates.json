@@ -1,0 +1,6 @@
+{
+  "_note": "Taux de change figés (1 EUR = x devise) pour que l'évaluation soit reproductible. Valeurs indicatives, à mettre à jour si besoin.",
+  "date": "2026-12-01",
+  "base": "EUR",
+  "rates": {"EUR": 1.0, "SEK": 11.20, "PLN": 4.30, "GBP": 0.85, "USD": 1.08, "CHF": 0.94, "DKK": 7.46, "CZK": 25.0, "HUF": 395.0, "NOK": 11.6}
+}

@@ -1,0 +1,19 @@
+{
+  "_note": "Trajets aller simple depuis Paris (prix et émissions indicatifs, créés pour le projet). green = moyen de transport éligible au complément voyage vert.",
+  "trips": [
+    {"origin": "Paris", "destination": "Valence",  "mode": "train",  "duration_h": 7.5,  "price_eur": 95,  "co2_kg": 12,  "green": true},
+    {"origin": "Paris", "destination": "Valence",  "mode": "avion",  "duration_h": 2.0,  "price_eur": 80,  "co2_kg": 160, "green": false},
+    {"origin": "Paris", "destination": "Hambourg", "mode": "train",  "duration_h": 8.5,  "price_eur": 110, "co2_kg": 15,  "green": true},
+    {"origin": "Paris", "destination": "Hambourg", "mode": "bus",    "duration_h": 13.0, "price_eur": 55,  "co2_kg": 30,  "green": true},
+    {"origin": "Paris", "destination": "Hambourg", "mode": "avion",  "duration_h": 1.7,  "price_eur": 120, "co2_kg": 150, "green": false},
+    {"origin": "Paris", "destination": "Göteborg", "mode": "train",  "duration_h": 20.0, "price_eur": 190, "co2_kg": 25,  "green": true},
+    {"origin": "Paris", "destination": "Göteborg", "mode": "avion",  "duration_h": 2.5,  "price_eur": 140, "co2_kg": 200, "green": false},
+    {"origin": "Paris", "destination": "Cracovie", "mode": "bus",    "duration_h": 22.0, "price_eur": 75,  "co2_kg": 45,  "green": true},
+    {"origin": "Paris", "destination": "Cracovie", "mode": "train",  "duration_h": 17.0, "price_eur": 150, "co2_kg": 30,  "green": true},
+    {"origin": "Paris", "destination": "Cracovie", "mode": "avion",  "duration_h": 2.25, "price_eur": 90,  "co2_kg": 180, "green": false},
+    {"origin": "Paris", "destination": "Lisbonne", "mode": "train",  "duration_h": 24.0, "price_eur": 180, "co2_kg": 20,  "green": true},
+    {"origin": "Paris", "destination": "Lisbonne", "mode": "avion",  "duration_h": 2.6,  "price_eur": 95,  "co2_kg": 190, "green": false},
+    {"origin": "Paris", "destination": "Dublin",   "mode": "train+ferry", "duration_h": 13.0, "price_eur": 140, "co2_kg": 40, "green": true},
+    {"origin": "Paris", "destination": "Dublin",   "mode": "avion",  "duration_h": 1.5,  "price_eur": 85,  "co2_kg": 120, "green": false}
+  ]
+}

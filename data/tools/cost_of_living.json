@@ -1,0 +1,9 @@
+{
+  "_note": "Coût de la vie mensuel estimé pour un étudiant, en euros. Données créées pour le projet (ordres de grandeur).",
+  "Valence":  {"loyer": 450, "alimentation": 250, "transport": 20, "autres": 150, "currency": "EUR"},
+  "Hambourg": {"loyer": 550, "alimentation": 280, "transport": 0,  "autres": 180, "currency": "EUR", "remarque": "transport inclus dans le Semesterticket (contribution semestrielle de 335 €)"},
+  "Göteborg": {"loyer": 520, "alimentation": 320, "transport": 55, "autres": 200, "currency": "SEK"},
+  "Cracovie": {"loyer": 300, "alimentation": 200, "transport": 15, "autres": 120, "currency": "PLN"},
+  "Lisbonne": {"loyer": 600, "alimentation": 260, "transport": 40, "autres": 150, "currency": "EUR"},
+  "Dublin":   {"loyer": 900, "alimentation": 320, "transport": 90, "autres": 200, "currency": "EUR"}
+}

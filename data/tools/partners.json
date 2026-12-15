@@ -1,0 +1,9 @@
+{
+  "_note": "Données structurées des universités partenaires (fictives). Doivent rester cohérentes avec data/corpus/partenaire_*.md.",
+  "llevant":   {"name": "Universitat Politècnica de Llevant", "city": "Valence",   "country": "Espagne",  "group": 2, "places": 3, "levels": ["ING4", "ING5"], "min_gpa": 12.0, "language_any_of": [{"lang": "es", "level": "B1"}, {"lang": "en", "level": "B2"}]},
+  "nordhafen": {"name": "Technische Hochschule Nordhafen",     "city": "Hambourg",  "country": "Allemagne","group": 2, "places": 2, "levels": ["ING4", "ING5"], "min_gpa": 12.0, "language_any_of": [{"lang": "en", "level": "B2"}]},
+  "kungsvik":  {"name": "Kungsvik Tekniska Universitet",       "city": "Göteborg",  "country": "Suède",    "group": 1, "places": 2, "levels": ["ING4", "ING5"], "min_gpa": 12.0, "language_any_of": [{"lang": "en", "level": "B2"}]},
+  "wislana":   {"name": "Politechnika Wiślana",                "city": "Cracovie",  "country": "Pologne",  "group": 3, "places": 4, "levels": ["ING4", "ING5"], "min_gpa": 12.0, "language_any_of": [{"lang": "en", "level": "B2"}]},
+  "atlantico": {"name": "Instituto Superior Atlântico",        "city": "Lisbonne",  "country": "Portugal", "group": 2, "places": 2, "levels": ["ING4"],         "min_gpa": 12.0, "language_any_of": [{"lang": "en", "level": "B1"}]},
+  "liffey":    {"name": "Liffey Institute of Technology",      "city": "Dublin",    "country": "Irlande",  "group": 1, "places": 1, "levels": ["ING5"],         "min_gpa": 14.0, "language_any_of": [{"lang": "en", "level": "C1"}]}
+}

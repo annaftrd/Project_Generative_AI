@@ -1,0 +1,139 @@
+"""Interface Streamlit : choix du niveau 0 à 3, réponse, sources, coûts, trace et confirmation des actions.
+
+    streamlit run app.py            (ajoutez -- --fake pour une démo hors ligne sans clé)
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+from pathlib import Path
+
+import streamlit as st
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
+from erasmus import rules  # noqa: E402
+from erasmus.system import LEVELS, Assistant  # noqa: E402
+from erasmus.tools import IRREVERSIBLE, TOOLS  # noqa: E402
+
+FAKE = "--fake" in sys.argv or os.getenv("ERASMUS_FAKE") == "1"
+st.set_page_config(page_title="Assistant Erasmus+ ESIN", page_icon="🎓", layout="wide")
+
+
+@st.cache_resource(show_spinner="Indexation du corpus…")
+def get_assistant() -> Assistant:
+    return Assistant(fake=FAKE)
+
+
+a = get_assistant()
+ss = st.session_state
+ss.setdefault("chat", [])          # [{"role", "content", "result"}]
+ss.setdefault("pending", None)     # Result en attente de confirmation
+ss.setdefault("totals", {"tokens": 0, "calls": 0, "latency": 0.0, "requests": 0})
+
+# --- barre latérale ------------------------------------------------------------------------------
+with st.sidebar:
+    st.header("Réglages")
+    level = st.radio("Niveau", list(LEVELS), format_func=lambda l: f"{l} · {LEVELS[l]}", index=2)
+    students = {k: v for k, v in a.store.students().items() if not k.startswith("_")}
+    student = st.selectbox("Étudiant connecté (fictif)", [None, *students],
+                           format_func=lambda s: "aucun" if s is None else f"{s} · {students[s]['name']}")
+    st.caption(f"Modèle : {a.llm.model} · embeddings : {a.index.embedder.name} · date métier : {rules.today(a.s)}")
+    if student:
+        st.subheader("Dossier")
+        st.json(a.store.student(student), expanded=False)
+        st.write(f"Envois au service RI : {len(a.store.outbox())}")
+    c1, c2 = st.columns(2)
+    if c1.button("Effacer la conversation"):
+        ss.chat, ss.pending = [], None
+        st.rerun()
+    if c2.button("Réinitialiser les dossiers"):
+        a.store.reset()
+        ss.pending = None
+        st.rerun()
+    t = ss.totals
+    st.subheader("Coût de la session")
+    st.write(f"{t['requests']} requêtes · {t['calls']} appels LLM · {t['tokens']} tokens · {t['latency']:.1f} s")
+    with st.expander("Outils de l'agent"):
+        for tool in TOOLS.values():
+            st.markdown(f"- `{tool.name}` · *{tool.effect}*")
+
+st.title("🎓 Assistant Erasmus+ de l'ESIN")
+st.caption("Corpus et dossiers fictifs créés pour le projet. Les niveaux 2 et 3 agissent sur le dossier de l'étudiant connecté.")
+
+
+def history_for_model() -> list[dict]:
+    return [{"role": m["role"], "content": m["content"]} for m in ss.chat[-6:] if m["content"]]
+
+
+def show_result(res) -> None:
+    cols = st.columns(4)
+    cols[0].metric("Niveau", res.level)
+    cols[1].metric("Tokens", res.total_tokens)
+    cols[2].metric("Appels LLM", res.llm_calls)
+    cols[3].metric("Durée", f"{res.latency_s:.1f} s")
+    if res.sources:
+        with st.expander(f"Sources citées ({len(res.sources)})"):
+            for s in res.sources:
+                st.markdown(f"**[{s['ref']}] {s['title']} › {s['section']}**")
+                st.caption(s["text"])
+    with st.expander("Trace de l'exécution"):
+        for step in res.steps:
+            kind = step.get("type")
+            if kind == "llm":
+                calls = ", ".join(f"{c['name']}({c['arguments']})" for c in step["tool_calls"]) or "réponse finale"
+                st.markdown(f"**LLM étape {step['step']}** · {step['prompt_tokens']}+{step['completion_tokens']} tokens · "
+                            f"{step['latency_s']} s → {calls}")
+            elif kind in ("tool", "confirmation"):
+                st.markdown(f"**Outil `{step['tool']}`** ({step.get('effect', '')}) "
+                            + (f"· confirmation : {'acceptée' if step.get('approved') else 'refusée'}" if kind == "confirmation" else ""))
+                st.code(json.dumps({"args": step.get("args", step.get("raw_arguments")), "result": step.get("result", step.get("status"))},
+                                   ensure_ascii=False, indent=1)[:3000], language="json")
+            else:
+                st.json(step, expanded=False)
+
+
+def record(res) -> None:
+    t = ss.totals
+    t["tokens"] += res.total_tokens; t["calls"] += res.llm_calls; t["latency"] += res.latency_s; t["requests"] += 1
+
+
+for m in ss.chat:
+    with st.chat_message(m["role"]):
+        st.markdown(m["content"])
+        if m.get("result") is not None:
+            show_result(m["result"])
+
+# --- confirmation d'une action irréversible ---------------------------------------------------------
+if ss.pending is not None:
+    p = ss.pending.pending
+    st.warning(f"⚠️ L'assistant veut exécuter une action **irréversible** : `{p['name']}` "
+               f"avec {json.dumps(p['args'], ensure_ascii=False)}. Le dossier sera envoyé au service RI et ne pourra plus être modifié.")
+    c1, c2 = st.columns(2)
+    decision = None
+    if c1.button("✅ Confirmer l'envoi", type="primary"):
+        decision = True
+    if c2.button("❌ Annuler"):
+        decision = False
+    if decision is not None:
+        res = a.confirm(ss.pending.run_id, decision)
+        ss.pending = None
+        record(res)
+        if res.status == "awaiting_confirmation":
+            ss.pending = res
+        ss.chat.append({"role": "assistant", "content": res.answer, "result": res})
+        st.rerun()
+
+question = st.chat_input("Posez votre question ou demandez une action…", disabled=ss.pending is not None)
+if question:
+    ss.chat.append({"role": "user", "content": question})
+    with st.spinner("L'assistant réfléchit…"):
+        res = a.ask(level, question, student_id=student, history=history_for_model()[:-1])
+    if res.status == "awaiting_confirmation":
+        ss.pending = res
+        res_msg = res.answer
+    else:
+        record(res)
+        res_msg = res.answer
+    ss.chat.append({"role": "assistant", "content": res_msg, "result": res})
+    st.rerun()
