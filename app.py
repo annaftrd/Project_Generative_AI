@@ -15,9 +15,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 from erasmus import rules  # noqa: E402
 from erasmus.system import LEVELS, Assistant  # noqa: E402
 from erasmus.tools import IRREVERSIBLE, TOOLS  # noqa: E402
+from erasmus.ui_theme import CSS, EMBLEM, hero_html, sidebar_logo_html  # noqa: E402
 
 FAKE = "--fake" in sys.argv or os.getenv("ERASMUS_FAKE") == "1"
-st.set_page_config(page_title="Assistant Erasmus+ ESIN", page_icon="🎓", layout="wide")
+st.set_page_config(page_title="Assistant Erasmus+ ESIN", page_icon=str(EMBLEM) if EMBLEM.exists() else "🎓", layout="wide")
+st.markdown(CSS, unsafe_allow_html=True)
 
 
 @st.cache_resource(show_spinner="Indexation du corpus…")
@@ -33,6 +35,7 @@ ss.setdefault("totals", {"tokens": 0, "calls": 0, "latency": 0.0, "requests": 0}
 
 # --- barre latérale ------------------------------------------------------------------------------
 with st.sidebar:
+    st.markdown(sidebar_logo_html(), unsafe_allow_html=True)
     st.header("Réglages")
     level = st.radio("Niveau", list(LEVELS), format_func=lambda l: f"{l} · {LEVELS[l]}", index=2)
     students = {k: v for k, v in a.store.students().items() if not k.startswith("_")}
@@ -44,10 +47,10 @@ with st.sidebar:
         st.json(a.store.student(student), expanded=False)
         st.write(f"Envois au service RI : {len(a.store.outbox())}")
     c1, c2 = st.columns(2)
-    if c1.button("Effacer la conversation"):
+    if c1.button("Effacer", help="Effacer la conversation"):
         ss.chat, ss.pending = [], None
         st.rerun()
-    if c2.button("Réinitialiser les dossiers"):
+    if c2.button("Réinitialiser", help="Remettre les dossiers étudiants dans leur état initial"):
         a.store.reset()
         ss.pending = None
         st.rerun()
@@ -58,7 +61,7 @@ with st.sidebar:
         for tool in TOOLS.values():
             st.markdown(f"- `{tool.name}` · *{tool.effect}*")
 
-st.title("🎓 Assistant Erasmus+ de l'ESIN")
+st.markdown(hero_html(f"Niveau {level} · {LEVELS[level]}"), unsafe_allow_html=True)
 st.caption("Corpus et dossiers fictifs créés pour le projet. Les niveaux 2 et 3 agissent sur le dossier de l'étudiant connecté.")
 
 
@@ -98,8 +101,10 @@ def record(res) -> None:
     t["tokens"] += res.total_tokens; t["calls"] += res.llm_calls; t["latency"] += res.latency_s; t["requests"] += 1
 
 
+AVATARS = {"user": "🧑‍🎓", "assistant": str(EMBLEM) if EMBLEM.exists() else "🇪🇺"}
+
 for m in ss.chat:
-    with st.chat_message(m["role"]):
+    with st.chat_message(m["role"], avatar=AVATARS[m["role"]]):
         st.markdown(m["content"])
         if m.get("result") is not None:
             show_result(m["result"])

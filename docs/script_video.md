@@ -1,6 +1,6 @@
 # Script de la vidéo de démonstration (3 à 5 minutes)
 
-Préparer : `streamlit run app.py`, cliquer « Réinitialiser les dossiers », agrandir la fenêtre.
+Préparer : `streamlit run app.py`, cliquer « Réinitialiser » dans la barre latérale, agrandir la fenêtre.
 
 1. **Présentation (30 s)** : thème, 4 niveaux, barre latérale (niveau, étudiant, coûts).
 2. **Même question aux niveaux 0, 1 et 2 (60 s)** : « Quelle moyenne faut-il pour partir à Dublin ? ». Niveau 0 : réponse
