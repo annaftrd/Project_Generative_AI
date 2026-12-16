@@ -48,6 +48,7 @@ section[data-testid="stSidebar"] h2, section[data-testid="stSidebar"] h3 {{ font
 [data-testid="stMetricValue"] {{ color: {BLUE}; font-size: 1.35rem; }}
 
 /* messages et saisie */
+[data-testid="stBottomBlockContainer"] {{ max-width: 1100px; margin: 0 auto; padding-left: 5rem; padding-right: 5rem; }}
 [data-testid="stChatMessage"] {{ border-radius: 14px; }}
 [data-testid="stChatInput"] textarea {{ border-radius: 12px; }}
 [data-testid="stChatInput"] > div {{ border: 1.5px solid {BLUE}; border-radius: 14px; }}
