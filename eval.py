@@ -185,6 +185,7 @@ def evaluate_level(a: Assistant, level: int, tests: list[dict], trials: int, use
             continue
         flag = rec.get("exact_rule", rec.get("ok"))
         print(f"  [{level}] {case['id']:7s} {'OK ' if flag else 'KO '} {res.total_tokens:6d} tok {res.latency_s:5.1f}s")
+    save()  # avec --resume, les cas repris après le dernier cas refait doivent aussi être réécrits
     return raw, {"judge_tokens": judge_meter.total_tokens}
 
 
