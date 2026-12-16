@@ -1,6 +1,6 @@
 {
   "meta": {
-    "date": "2026-12-16 19:55",
+    "date": "2026-12-16 19:56",
     "provider": "gemini",
     "model": "gemini-3.5-flash-lite",
     "embeddings": "gemini:gemini-embedding-001",
@@ -72,7 +72,7 @@
     {
       "level": 3,
       "name": "Agent + RAG avancé (hybride BM25/dense, RRF, reranking LLM)",
-      "n_cases": 30,
+      "n_cases": 51,
       "recall@5": 1.0,
       "mrr": 0.9821428571428571,
       "exactitude": 1.0,
@@ -81,13 +81,13 @@
       "fidelite_juge": null,
       "fausse_abstention": 0.0,
       "abstention": 1.0,
-      "ambigu_hors_sujet": null,
-      "succes_taches": null,
-      "pass^3": null,
-      "tokens_par_requete": 5337.1,
-      "appels_llm_par_requete": 3.1666666666666665,
-      "latence_moy_s": 25.128833333333333,
-      "latence_p95_s": 50.049
+      "ambigu_hors_sujet": 0.5,
+      "succes_taches": 1.0,
+      "pass^3": 1.0,
+      "tokens_par_requete": 5676.767123287671,
+      "appels_llm_par_requete": 3.3698630136986303,
+      "latence_moy_s": 21.617602739726028,
+      "latence_p95_s": 47.166
     }
   ]
 }
