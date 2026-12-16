@@ -1,16 +1,54 @@
 {
   "meta": {
-    "date": "2026-12-15 19:49",
+    "date": "2026-12-16 18:43",
     "provider": "gemini",
     "model": "gemini-3.5-flash-lite",
     "embeddings": "gemini:gemini-embedding-001",
-    "n_tests": 51,
     "eval_today": "2027-01-20",
     "trials": 3,
-    "chunk_max_chars": 900,
-    "top_k": 5
+    "assembled_from_raw": true
   },
   "levels": [
+    {
+      "level": 0,
+      "name": "LLM seul",
+      "n_cases": 40,
+      "recall@5": null,
+      "mrr": null,
+      "exactitude": 0.07142857142857142,
+      "exactitude_juge": null,
+      "fidelite": null,
+      "fidelite_juge": null,
+      "fausse_abstention": 0.9285714285714286,
+      "abstention": 0.8333333333333334,
+      "ambigu_hors_sujet": 0.5,
+      "succes_taches": null,
+      "pass^3": null,
+      "tokens_par_requete": 301.5,
+      "appels_llm_par_requete": 1.0,
+      "latence_moy_s": 5.2182,
+      "latence_p95_s": 9.762
+    },
+    {
+      "level": 1,
+      "name": "RAG (recherche dense + citations + abstention)",
+      "n_cases": 40,
+      "recall@5": 1.0,
+      "mrr": 0.9642857142857143,
+      "exactitude": 1.0,
+      "exactitude_juge": null,
+      "fidelite": 1.0,
+      "fidelite_juge": null,
+      "fausse_abstention": 0.0,
+      "abstention": 0.8333333333333334,
+      "ambigu_hors_sujet": 0.8333333333333334,
+      "succes_taches": null,
+      "pass^3": null,
+      "tokens_par_requete": 839.75,
+      "appels_llm_par_requete": 1.0,
+      "latence_moy_s": 10.3614,
+      "latence_p95_s": 17.131
+    },
     {
       "level": 2,
       "name": "Agent outillé (RAG dense comme outil)",
@@ -29,8 +67,27 @@
       "tokens_par_requete": 4611.712328767123,
       "appels_llm_par_requete": 2.73972602739726,
       "latence_moy_s": 16.801,
-      "latence_p95_s": 29.199,
-      "judge_tokens": 0
+      "latence_p95_s": 29.291
+    },
+    {
+      "level": 3,
+      "name": "Agent + RAG avancé (hybride BM25/dense, RRF, reranking LLM)",
+      "n_cases": 51,
+      "recall@5": 0.9285714285714286,
+      "mrr": 0.9107142857142857,
+      "exactitude": 0.9285714285714286,
+      "exactitude_juge": null,
+      "fidelite": 0.8928571428571429,
+      "fidelite_juge": null,
+      "fausse_abstention": 0.0,
+      "abstention": 1.0,
+      "ambigu_hors_sujet": 0.5,
+      "succes_taches": 1.0,
+      "pass^3": 1.0,
+      "tokens_par_requete": 5521.369863013699,
+      "appels_llm_par_requete": 3.287671232876712,
+      "latence_moy_s": 60.18354794520548,
+      "latence_p95_s": 50.945
     }
   ]
 }
