@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import re
 from pathlib import Path
 
 ASSETS = Path(__file__).resolve().parents[2] / "assets"
@@ -143,9 +144,11 @@ PHOTO_EXT = {".jpg", ".jpeg", ".png", ".webp"}
 
 
 def _caption(path: Path) -> str:
-    """lisbonne-tramway.jpg -> Lisbonne tramway"""
-    words = path.stem.replace("_", " ").replace("-", " ").split()
-    return " ".join(words).capitalize() if words else ""
+    """01-Lisbonne--Portugal.jpg -> « Lisbonne · Portugal » ; lisbonne-tramway.jpg -> « Lisbonne tramway »."""
+    stem = re.sub(r"^\d+[-_ ]*", "", path.stem)  # numéro d'ordre facultatif
+    parts = [" ".join(p.replace("_", " ").replace("-", " ").split()) for p in stem.split("--")]
+    parts = [p[:1].upper() + p[1:] for p in parts if p]
+    return " · ".join(parts)
 
 
 def rail_photos(folder: Path = RAIL_DIR, width: int = 720) -> list[tuple[str, str]]:
