@@ -21,7 +21,7 @@ CSS = f"""
 /* contenu et saisie dans la même colonne, juste à droite de la barre latérale */
 .block-container {{ padding: 3.2rem 3rem 1rem; max-width: none; box-sizing: border-box;
   width: calc(100% - var(--eras-rail, 0px)); margin-left: 0; margin-right: auto; }}
-@media (min-width: 1501px) {{ :root {{ --eras-rail: 380px; }} }}
+@media (min-width: 1501px) {{ :root {{ --eras-rail: 480px; }} }}
 h1, h2, h3 {{ color: {BLUE}; letter-spacing: -0.01em; }}
 
 /* bandeau d'en-tête */
@@ -181,7 +181,7 @@ def right_rail_html(partners: dict, photos: list[tuple[str, str]] | None = None)
 
 RAIL_CSS = f"""
 <style>
-.eras-rail {{ position: fixed; top: 0; right: 0; height: 100vh; width: var(--eras-rail, 380px); overflow: hidden; z-index: 1000;
+.eras-rail {{ position: fixed; top: 0; right: 0; height: 100vh; width: var(--eras-rail, 480px); overflow: hidden; z-index: 1000;
   background: #F2F5FC; border-left: 3px solid {GOLD};
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%);
           mask-image: linear-gradient(to bottom, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%); }}
@@ -190,7 +190,7 @@ div[data-testid="stElementContainer"]:has(.eras-rail) {{ position: absolute; hei
 .eras-rail:hover .eras-track {{ animation-play-state: paused; }}
 @keyframes eras-scroll {{ from {{ transform: translateY(0); }} to {{ transform: translateY(calc(-50% - 8px)); }} }}
 .eras-photo {{ position: relative; border-radius: 16px; overflow: hidden; box-shadow: 0 2px 8px rgba(11,31,75,.18); flex: none; }}
-.eras-photo img {{ display: block; width: 100%; height: 230px; object-fit: cover; }}
+.eras-photo img {{ display: block; width: 100%; height: 290px; object-fit: cover; }}
 .eras-photo figcaption {{ position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 14px 10px; color: #fff; font-weight: 700;
   font-size: .95rem; background: linear-gradient(to top, rgba(0,51,153,.85), transparent); }}
 .eras-photo::after {{ content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: {GOLD}; }}
