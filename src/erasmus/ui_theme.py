@@ -59,6 +59,18 @@ section[data-testid="stSidebar"] h2, section[data-testid="stSidebar"] h3 {{ font
 [data-testid="stChatInput"] > div {{ border: 1.5px solid {BLUE}; border-radius: 14px; }}
 [data-testid="stExpander"] details {{ border-radius: 12px; border-color: #D6E0F5; }}
 [data-testid="stAlert"] {{ border-left: 6px solid {GOLD}; border-radius: 12px; }}
+
+/* petits textes un peu plus grands */
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {{ font-size: 0.95rem !important; }}
+section[data-testid="stSidebar"] label p, section[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p {{ font-size: 1rem; }}
+section[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p {{ font-size: 1rem; font-weight: 600; }}
+[data-testid="stMetricLabel"] p {{ font-size: 0.95rem; }}
+[data-testid="stExpander"] summary p {{ font-size: 1rem; }}
+[data-testid="stChatInput"] textarea {{ font-size: 1rem; }}
+.stButton > button p {{ font-size: 0.95rem; }}
+.eras-hero p {{ font-size: 1.05rem !important; }}
+.eras-pill {{ font-size: 0.9rem !important; }}
+.eras-photo figcaption {{ font-size: 1.1rem !important; }}
 </style>
 """
 
