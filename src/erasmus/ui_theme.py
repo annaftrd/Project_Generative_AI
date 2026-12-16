@@ -79,3 +79,85 @@ def sidebar_logo_html() -> str:
     img = _b64(LOGO)
     return (f'<div style="text-align:center;margin:-1.5rem 0 .5rem"><img src="data:image/png;base64,{img}" '
             f'alt="Assistant Erasmus" style="width:100%;max-width:240px;height:auto"></div>') if img else ""
+
+
+# --- bande de droite : cartes postales des universités partenaires qui défilent -------------------
+FLAGS = {  # bandes de couleurs du drapeau, de haut en bas ou de gauche à droite
+    "Espagne": ("h", ["#AA151B", "#F1BF00", "#F1BF00", "#AA151B"]),
+    "Allemagne": ("h", ["#000000", "#DD0000", "#FFCE00"]),
+    "Suède": ("cross", ["#006AA7", "#FECC02"]),
+    "Pologne": ("h", ["#FFFFFF", "#DC143C"]),
+    "Portugal": ("v", ["#046A38", "#DA291C", "#DA291C"]),
+    "Irlande": ("v", ["#169B62", "#FFFFFF", "#FF883E"]),
+}
+GRANT = {1: 350, 2: 300, 3: 250}  # euros par mois selon le groupe de pays (corpus : règles générales)
+
+
+def _skyline(seed: str) -> str:
+    """Silhouette de ville stylisée, toujours la même pour une ville donnée."""
+    h = sum(ord(c) for c in seed)
+    rects, x = [], 6
+    while x < 196:
+        w = 14 + (h * (x + 7)) % 16
+        hh = 18 + (h * (x + 3)) % 38
+        rects.append(f'<rect x="{x}" y="{96 - hh}" width="{w}" height="{hh}" rx="2" fill="#003399" opacity=".88"/>')
+        if (h + x) % 3 == 0:
+            rects.append(f'<path d="M{x} {96 - hh} l{w / 2} -10 l{w / 2} 10z" fill="#003399" opacity=".88"/>')
+        x += w + 3
+    return "".join(rects)
+
+
+def _flag(country: str) -> str:
+    kind, cols = FLAGS.get(country, ("h", [BLUE, GOLD]))
+    n = len(cols)
+    if kind == "cross":  # croix nordique
+        parts = [f'<rect width="56" height="40" fill="{cols[0]}"/>', f'<rect x="16" width="8" height="40" fill="{cols[1]}"/>',
+                 f'<rect y="16" width="56" height="8" fill="{cols[1]}"/>']
+    elif kind == "h":
+        parts = [f'<rect x="0" y="{i * 40 / n}" width="56" height="{40 / n + .5}" fill="{c}"/>' for i, c in enumerate(cols)]
+    else:
+        parts = [f'<rect x="{i * 56 / n}" y="0" width="{56 / n + .5}" height="40" fill="{c}"/>' for i, c in enumerate(cols)]
+    return f'<g transform="translate(140 10)"><rect width="56" height="40" rx="4" fill="#fff"/>{"".join(parts)}' \
+           f'<rect width="56" height="40" rx="4" fill="none" stroke="#0B1F4B" stroke-opacity=".25"/></g>'
+
+
+def _postcard(p: dict) -> str:
+    svg = (f'<svg viewBox="0 0 206 104" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="{p["city"]}">'
+           f'<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#DCE6FF"/>'
+           f'<stop offset="1" stop-color="#FFF6CC"/></linearGradient></defs>'
+           f'<rect width="206" height="104" rx="10" fill="url(#sky)"/>'
+           f'<circle cx="34" cy="30" r="14" fill="{GOLD}" opacity=".9"/>'
+           f'<path d="M60 40 l26 -9 l-9 12z" fill="{BLUE}" opacity=".7"/>'
+           f'{_skyline(p["city"])}{_flag(p["country"])}</svg>')
+    eur = GRANT.get(p.get("group"))
+    grant = f"Groupe {p['group']} · {eur} €/mois" if eur else ""
+    return (f'<div class="eras-card">{svg}<div class="eras-card-body"><b>{p["city"]}</b>'
+            f'<span>{p["country"]}</span><small>{p["name"]}</small><em>{grant}</em></div></div>')
+
+
+def right_rail_html(partners: dict) -> str:
+    cards = "".join(_postcard(p) for k, p in partners.items() if not k.startswith("_"))
+    return f'<div class="eras-rail" aria-hidden="true"><div class="eras-track">{cards}{cards}</div></div>'
+
+
+RAIL_CSS = f"""
+<style>
+.eras-rail {{ position: fixed; top: 64px; right: 18px; height: calc(100vh - 82px); width: 230px; overflow: hidden; z-index: 1000;
+  border-radius: 18px; background: #F2F5FC; border: 1px solid #D6E0F5;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%);
+          mask-image: linear-gradient(to bottom, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%); }}
+div[data-testid="stElementContainer"]:has(.eras-rail) {{ position: absolute; height: 0; margin: 0; }}
+.eras-track {{ display: flex; flex-direction: column; gap: 14px; padding: 14px 12px; animation: eras-scroll 60s linear infinite; }}
+.eras-rail:hover .eras-track {{ animation-play-state: paused; }}
+@keyframes eras-scroll {{ from {{ transform: translateY(0); }} to {{ transform: translateY(calc(-50% - 7px)); }} }}
+.eras-card {{ background: #fff; border-radius: 14px; overflow: hidden; box-shadow: 0 1px 3px rgba(11,31,75,.12); border-top: 3px solid {GOLD}; }}
+.eras-card svg {{ display: block; width: 100%; height: auto; }}
+.eras-card-body {{ padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 1px; color: {INK}; }}
+.eras-card-body b {{ color: {BLUE}; font-size: 1.02rem; }}
+.eras-card-body span {{ font-size: .8rem; opacity: .75; }}
+.eras-card-body small {{ font-size: .75rem; margin-top: 3px; }}
+.eras-card-body em {{ font-style: normal; font-size: .75rem; font-weight: 700; color: {BLUE}; margin-top: 4px; }}
+@media (max-width: 1500px) {{ .eras-rail {{ display: none; }} }}
+@media (prefers-reduced-motion: reduce) {{ .eras-track {{ animation: none; }} }}
+</style>
+"""

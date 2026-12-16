@@ -15,12 +15,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 from erasmus import rules  # noqa: E402
 from erasmus.system import LEVELS, Assistant  # noqa: E402
 from erasmus.tools import IRREVERSIBLE, TOOLS  # noqa: E402
-from erasmus.ui_theme import CSS, EMBLEM, hero_html, sidebar_logo_html  # noqa: E402
+from erasmus.ui_theme import CSS, EMBLEM, RAIL_CSS, hero_html, right_rail_html, sidebar_logo_html  # noqa: E402
 
 def short_level(level: int) -> str:
     """Nom du niveau sans le détail entre parenthèses (gardé dans les résultats d'évaluation)."""
     return LEVELS[level].split(" (")[0]
 
+
+PARTNERS = json.loads((Path(__file__).resolve().parent / "data" / "tools" / "partners.json").read_text(encoding="utf-8"))
 
 FAKE = "--fake" in sys.argv or os.getenv("ERASMUS_FAKE") == "1"
 st.set_page_config(page_title="Assistant Erasmus+ ESIN", page_icon=str(EMBLEM) if EMBLEM.exists() else "🎓", layout="wide")
@@ -66,6 +68,7 @@ with st.sidebar:
         for tool in TOOLS.values():
             st.markdown(f"- `{tool.name}` · *{tool.effect}*")
 
+st.markdown(RAIL_CSS + right_rail_html(PARTNERS), unsafe_allow_html=True)
 st.markdown(hero_html(f"Niveau {level} · {short_level(level)}"), unsafe_allow_html=True)
 st.caption("Corpus et dossiers fictifs créés pour le projet. Les niveaux 2 et 3 agissent sur le dossier de l'étudiant connecté.")
 
