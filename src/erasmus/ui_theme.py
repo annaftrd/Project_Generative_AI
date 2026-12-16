@@ -17,7 +17,8 @@ def _b64(path: Path) -> str:
 
 CSS = f"""
 <style>
-.block-container {{ padding-top: 3.2rem; max-width: 1100px; }}
+/* contenu et saisie dans la même colonne, juste à droite de la barre latérale */
+.block-container {{ padding: 3.2rem 3rem 1rem; max-width: 1320px; margin-left: 1rem; margin-right: auto; }}
 h1, h2, h3 {{ color: {BLUE}; letter-spacing: -0.01em; }}
 
 /* bandeau d'en-tête */
@@ -48,7 +49,7 @@ section[data-testid="stSidebar"] h2, section[data-testid="stSidebar"] h3 {{ font
 [data-testid="stMetricValue"] {{ color: {BLUE}; font-size: 1.35rem; }}
 
 /* messages et saisie */
-[data-testid="stBottomBlockContainer"] {{ max-width: 1100px; margin: 0 auto; padding-left: 5rem; padding-right: 5rem; }}
+[data-testid="stBottomBlockContainer"] {{ max-width: 1320px; margin-left: 1rem; margin-right: auto; padding-left: 3rem; padding-right: 3rem; }}
 [data-testid="stChatMessage"] {{ border-radius: 14px; }}
 [data-testid="stChatInput"] textarea {{ border-radius: 12px; }}
 [data-testid="stChatInput"] > div {{ border: 1.5px solid {BLUE}; border-radius: 14px; }}
