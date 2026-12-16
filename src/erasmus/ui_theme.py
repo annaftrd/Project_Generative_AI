@@ -18,7 +18,9 @@ def _b64(path: Path) -> str:
 CSS = f"""
 <style>
 /* contenu et saisie dans la même colonne, juste à droite de la barre latérale */
-.block-container {{ padding: 3.2rem 3rem 1rem; max-width: 1320px; margin-left: 1rem; margin-right: auto; }}
+.block-container {{ padding: 3.2rem 3rem 1rem; max-width: none; box-sizing: border-box;
+  width: calc(100% - var(--eras-rail, 0px)); margin-left: 0; margin-right: auto; }}
+@media (min-width: 1501px) {{ :root {{ --eras-rail: 380px; }} }}
 h1, h2, h3 {{ color: {BLUE}; letter-spacing: -0.01em; }}
 
 /* bandeau d'en-tête */
@@ -49,7 +51,8 @@ section[data-testid="stSidebar"] h2, section[data-testid="stSidebar"] h3 {{ font
 [data-testid="stMetricValue"] {{ color: {BLUE}; font-size: 1.35rem; }}
 
 /* messages et saisie */
-[data-testid="stBottomBlockContainer"] {{ max-width: 1320px; margin-left: 1rem; margin-right: auto; padding-left: 3rem; padding-right: 3rem; }}
+[data-testid="stBottomBlockContainer"] {{ max-width: none; box-sizing: border-box; width: calc(100% - var(--eras-rail, 0px));
+  margin-left: 0; margin-right: auto; padding-left: 3rem; padding-right: 3rem; }}
 [data-testid="stChatMessage"] {{ border-radius: 14px; }}
 [data-testid="stChatInput"] textarea {{ border-radius: 12px; }}
 [data-testid="stChatInput"] > div {{ border: 1.5px solid {BLUE}; border-radius: 14px; }}
@@ -135,21 +138,59 @@ def _postcard(p: dict) -> str:
             f'<span>{p["country"]}</span><small>{p["name"]}</small><em>{grant}</em></div></div>')
 
 
-def right_rail_html(partners: dict) -> str:
-    cards = "".join(_postcard(p) for k, p in partners.items() if not k.startswith("_"))
+RAIL_DIR = ASSETS / "rail"
+PHOTO_EXT = {".jpg", ".jpeg", ".png", ".webp"}
+
+
+def _caption(path: Path) -> str:
+    """lisbonne-tramway.jpg -> Lisbonne tramway"""
+    words = path.stem.replace("_", " ").replace("-", " ").split()
+    return " ".join(words).capitalize() if words else ""
+
+
+def rail_photos(folder: Path = RAIL_DIR, width: int = 720) -> list[tuple[str, str]]:
+    """Photos du dossier assets/rail, réduites et encodées pour la page (base64, légende)."""
+    if not folder.exists():
+        return []
+    from io import BytesIO
+
+    from PIL import Image  # installé avec Streamlit
+
+    out = []
+    for path in sorted(p for p in folder.iterdir() if p.suffix.lower() in PHOTO_EXT):
+        im = Image.open(path).convert("RGB")
+        if im.width > width:
+            im = im.resize((width, round(im.height * width / im.width)))
+        buf = BytesIO()
+        im.save(buf, "JPEG", quality=82)
+        out.append((base64.b64encode(buf.getvalue()).decode(), _caption(path)))
+    return out
+
+
+def right_rail_html(partners: dict, photos: list[tuple[str, str]] | None = None) -> str:
+    if photos:
+        cards = "".join(f'<figure class="eras-photo" style="margin:0"><img src="data:image/jpeg;base64,{b}" alt="">'
+                        f'<figcaption>{c}</figcaption></figure>' for b, c in photos)
+    else:
+        cards = "".join(_postcard(p) for k, p in partners.items() if not k.startswith("_"))
     return f'<div class="eras-rail" aria-hidden="true"><div class="eras-track">{cards}{cards}</div></div>'
 
 
 RAIL_CSS = f"""
 <style>
-.eras-rail {{ position: fixed; top: 64px; right: 18px; height: calc(100vh - 82px); width: 230px; overflow: hidden; z-index: 1000;
-  border-radius: 18px; background: #F2F5FC; border: 1px solid #D6E0F5;
+.eras-rail {{ position: fixed; top: 0; right: 0; height: 100vh; width: var(--eras-rail, 380px); overflow: hidden; z-index: 1000;
+  background: #F2F5FC; border-left: 3px solid {GOLD};
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%);
           mask-image: linear-gradient(to bottom, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%); }}
 div[data-testid="stElementContainer"]:has(.eras-rail) {{ position: absolute; height: 0; margin: 0; }}
-.eras-track {{ display: flex; flex-direction: column; gap: 14px; padding: 14px 12px; animation: eras-scroll 60s linear infinite; }}
+.eras-track {{ display: flex; flex-direction: column; gap: 16px; padding: 16px; animation: eras-scroll 60s linear infinite; }}
 .eras-rail:hover .eras-track {{ animation-play-state: paused; }}
-@keyframes eras-scroll {{ from {{ transform: translateY(0); }} to {{ transform: translateY(calc(-50% - 7px)); }} }}
+@keyframes eras-scroll {{ from {{ transform: translateY(0); }} to {{ transform: translateY(calc(-50% - 8px)); }} }}
+.eras-photo {{ position: relative; border-radius: 16px; overflow: hidden; box-shadow: 0 2px 8px rgba(11,31,75,.18); flex: none; }}
+.eras-photo img {{ display: block; width: 100%; height: 230px; object-fit: cover; }}
+.eras-photo figcaption {{ position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 14px 10px; color: #fff; font-weight: 700;
+  font-size: .95rem; background: linear-gradient(to top, rgba(0,51,153,.85), transparent); }}
+.eras-photo::after {{ content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: {GOLD}; }}
 .eras-card {{ background: #fff; border-radius: 14px; overflow: hidden; box-shadow: 0 1px 3px rgba(11,31,75,.12); border-top: 3px solid {GOLD}; }}
 .eras-card svg {{ display: block; width: 100%; height: auto; }}
 .eras-card-body {{ padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 1px; color: {INK}; }}
