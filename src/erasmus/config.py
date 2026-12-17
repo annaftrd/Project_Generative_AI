@@ -24,11 +24,11 @@ ALLOWED_CHAT_MODEL = "gpt-6-luna"
 # Fournisseurs : modèle de chat et d'embeddings par défaut, seuil d'abstention dense par défaut.
 PROVIDERS = {
     "openai": {"chat": ALLOWED_CHAT_MODEL, "embed": "text-embedding-3-small", "dense_min": "0.30", "min_interval": "0"},
-    # Mistral (clé gratuite, offre Experiment, cf. TP RAG). mistral-embed donne des cosinus élevés même entre textes sans
-    # rapport : le seuil est désactivé par défaut (abstention par le prompt) ; à calibrer avec --ablation retrieval.
+    # Mistral (offre Experiment, cf. TP RAG). mistral-embed donne des cosinus élevés même entre textes sans rapport :
+    # seuil dense désactivé par défaut, l'abstention repose sur le prompt (calibration : --ablation retrieval).
     "mistral": {"chat": "mistral-small-latest", "embed": "mistral-embed", "dense_min": "0.0", "min_interval": "1.2"},
-    # Gemini (clé gratuite Google AI Studio, ~10 requêtes/min sur l'offre gratuite) : CHAT_MODEL à vérifier avec
-    # `python scripts/list_models.py`, les noms de modèles changent souvent.
+    # Gemini (clé gratuite Google AI Studio, ~10 requêtes/min). Les scores cosinus des questions avec et sans réponse se
+    # chevauchent (results/ablation_retrieval.md) : seuil dense désactivé. Modèles disponibles : scripts/list_models.py.
     "gemini": {"chat": "gemini-2.5-flash", "embed": "gemini-embedding-001", "dense_min": "0.0", "min_interval": "6.5"},
 }
 
@@ -52,12 +52,12 @@ def _env(name: str, default: str) -> str:
 class Settings:
     provider: str = field(default_factory=_default_provider)
     chat_model: str = field(default_factory=lambda: _env("CHAT_MODEL", PROVIDERS.get(_default_provider(), PROVIDERS["openai"])["chat"]))
-    # Embeddings : "openai" (text-embedding-3-small, comme dans le TP RAG), "mistral" (mistral-embed), "local"
-    # (sentence-transformers, sans API) ou "hashing" (TF-IDF haché, hors ligne, pour les tests).
+    # Embeddings : "openai" (text-embedding-3-small), "gemini" (gemini-embedding-001), "mistral" (mistral-embed),
+    # "local" (sentence-transformers, sans API) ou "hashing" (TF-IDF haché, hors ligne, pour les tests).
     # Par défaut : celui du fournisseur de chat.
     embedding_backend: str = field(default_factory=lambda: _env("EMBEDDING_BACKEND", _default_provider()))
     openai_embedding_model: str = field(default_factory=lambda: _env("EMBEDDING_MODEL", PROVIDERS.get(_default_provider(), PROVIDERS["openai"])["embed"]))
-    # Délai minimal entre deux appels d'API (l'offre gratuite de Mistral limite le débit).
+    # Délai minimal entre deux appels d'API (les offres gratuites de Gemini et Mistral limitent le débit).
     min_interval_s: float = field(default_factory=lambda: float(_env("LLM_MIN_INTERVAL", PROVIDERS.get(_default_provider(), PROVIDERS["openai"])["min_interval"])))
     local_embedding_model: str = field(default_factory=lambda: _env("LOCAL_EMBEDDING_MODEL", "intfloat/multilingual-e5-small"))
 

@@ -18,7 +18,7 @@ def _normalize(m: np.ndarray) -> np.ndarray:
 
 
 class OpenAIEmbedder:
-    """text-embedding-3-small (OpenAI, 1536 dim.) ou mistral-embed (Mistral, 1024 dim.) : multilingues (cf. TP RAG)."""
+    """Embeddings par API (SDK OpenAI) : text-embedding-3-small, gemini-embedding-001 ou mistral-embed, tous multilingues."""
 
     def __init__(self, model: str = "text-embedding-3-small", provider: str = "openai", limiter=None):
         from .llm import RateLimiter, make_client

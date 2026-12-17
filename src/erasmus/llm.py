@@ -68,7 +68,7 @@ GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 
 
 def make_client(provider: str, max_retries: int = 8):
-    """Client SDK OpenAI ; l'API de Mistral est compatible (même format de chat, d'outils et d'embeddings)."""
+    """Client SDK OpenAI ; les API de Mistral et de Gemini sont compatibles (même format de chat, d'outils et d'embeddings)."""
     from openai import OpenAI
 
     if provider == "mistral":
@@ -129,7 +129,7 @@ def gemini_tools(tools: list[dict]) -> list[dict]:
 
 
 class OpenAIChat:
-    """Appel au modèle de chat (OpenAI ou Mistral). Pas de température fixée : certains modèles récents la refusent."""
+    """Appel au modèle de chat (OpenAI, Gemini ou Mistral). Pas de température fixée : certains modèles récents la refusent."""
 
     def __init__(self, model: str, max_completion_tokens: int = 2000, provider: str = "openai",
                  limiter: RateLimiter | None = None):
@@ -143,7 +143,7 @@ class OpenAIChat:
              max_completion_tokens: int | None = None) -> LLMResponse:
         limit = max_completion_tokens or self.max_completion_tokens
         kwargs: dict[str, Any] = {"model": self.model, "messages": messages}
-        # Mistral ne connaît que max_tokens ; les modèles OpenAI récents attendent max_completion_tokens.
+        # Mistral et Gemini attendent max_tokens ; les modèles OpenAI récents, max_completion_tokens.
         kwargs["max_completion_tokens" if self.provider == "openai" else "max_tokens"] = limit
         if tools:
             kwargs["tools"] = gemini_tools(tools) if self.provider == "gemini" else tools

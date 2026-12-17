@@ -19,34 +19,34 @@ service des relations internationales**, action irréversible qui attend la conf
 ```bash
 python -m venv .venv
 source .venv/bin/activate          # Windows : .venv\Scripts\activate
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 cp .env.example .env               # puis renseigner une clé (voir ci-dessous)
 ```
 
-Le fichier `.env` est dans `.gitignore` : **ne jamais commiter la clé**. Deux fournisseurs, comme dans le TP RAG :
+Le fichier `.env` est dans `.gitignore` : **ne jamais commiter la clé**. Trois fournisseurs possibles :
 
 | `LLM_PROVIDER` | Clé | Chat | Embeddings |
 |---|---|---|---|
 | `openai` | `OPENAI_API_KEY` (enseignant) | `gpt-6-luna` (seul modèle autorisé, imposé par `config.py`) | `text-embedding-3-small` |
-| `gemini` | `GEMINI_API_KEY` (gratuite, aistudio.google.com) | `gemini-2.5-flash` par défaut (`CHAT_MODEL`) | `gemini-embedding-001` |
+| `gemini` | `GEMINI_API_KEY` (gratuite, aistudio.google.com) | `CHAT_MODEL` (`gemini-3.5-flash-lite` dans `.env.example`) | `gemini-embedding-001` |
 | `mistral` | `MISTRAL_API_KEY` (pay-as-you-go) | `mistral-small-latest` | `mistral-embed` |
 
 La clé OpenAI de l'enseignant ayant expiré, les résultats de `results/` ont été produits avec **Gemini** (offre gratuite,
-à préciser dans le rapport). `python scripts/list_models.py` liste les modèles accessibles avec la clé. L'offre gratuite
-limite le débit : le code espace les appels de 6,5 s et réessaie en cas d'erreur 429, donc l'évaluation complète prend
-du temps (de l'ordre d'une heure ou plus). Embeddings sans API : `EMBEDDING_BACKEND=local`
-(installer `sentence-transformers`).
+chat `gemini-3.5-flash-lite`, embeddings `gemini-embedding-001`). `python scripts/list_models.py` liste les modèles
+accessibles avec la clé. L'offre gratuite limite le débit : le code espace les appels (`LLM_MIN_INTERVAL`, 4,5 s dans
+`.env.example`) et réessaie en cas d'erreur 429, donc l'évaluation complète prend de l'ordre d'une heure ou plus.
+Embeddings sans API : `EMBEDDING_BACKEND=local` (installer `sentence-transformers`).
 
 ## Utilisation
 
 ```bash
 streamlit run app.py                    # interface (choix du niveau, de l'étudiant, sources, coûts, trace, confirmation)
 python eval.py                          # tableau des niveaux 0 à 3 -> results/summary.md
-python eval.py --judge                  # + juge LLM (exactitude, fidélité), à calibrer :
-python scripts/calibrate_judge.py export   # 20 cas à annoter à la main, puis : ... score
+python eval.py --judge                  # + juge LLM (exactitude, fidélité), calibré ensuite par :
+python scripts/calibrate_judge.py export   # 20 cas à annoter à la main, puis : ... score (accord, kappa de Cohen)
 python eval.py --ablation retrieval     # dense / BM25 / hybride / + rerank / + HyDE (Recall@1, @5, MRR, coût)
 python eval.py --ablation chunking      # taille des chunks, par section ou taille fixe
-python -m pytest unit_tests             # 20 tests hors ligne (faux LLM) : règles, confirmation, boucle bornée, oracle des tâches
+python -m pytest unit_tests             # 21 tests hors ligne (faux LLM) : règles, confirmation, boucle bornée, oracle des tâches
 python eval.py --levels 2 && python eval.py --summary-only   # niveaux lancés séparément (quotas), puis tableau unique
 python eval.py --levels 2 --resume       # reprend un niveau interrompu (quota épuisé) sans refaire les cas réussis
 python eval.py --fake                   # vérifie toute la chaîne sans clé ni réseau (chiffres sans valeur)
@@ -68,7 +68,7 @@ flowchart LR
     T1 --> RET[Recherche : dense niv. 2 / hybride + RRF + rerank niv. 3]
     RAG --> RET
     RET --> IDX[(Index : 13 documents, ~90 chunks)]
-    AG & RAG & L0 --> LLM[gpt-6-luna]
+    AG & RAG & L0 --> LLM["LLM de chat (Gemini, gpt-6-luna ou Mistral)"]
     UI --> TR[(traces/*.jsonl)]
 ```
 
@@ -80,13 +80,21 @@ flowchart LR
 - `data/tools/` : partenaires (structuré, cohérent avec les fiches), taux de change figés, coût de la vie, trajets.
 - `data/state_init/students.json` : 6 dossiers d'étudiants fictifs. L'état vivant est copié dans `state/` (réinitialisable).
 
-## Choix de conception (à justifier par les mesures de `results/`)
+## Choix de conception
 
 - **Découpage** : par section `##`, 900 caractères max, chevauchement 150, avec un en-tête « document › section » dans
-  chaque chunk (sinon « le niveau B2 est exigé » ne dit pas pour quelle université). Comparé par `--ablation chunking`.
-- **Embeddings** : `text-embedding-3-small` (multilingue, peu coûteux, celui du TP). Alternative ouverte locale prévue.
-- **Abstention** : double barrière. En code, seuil sur la meilleure similarité (niveau 1-2) ou sur la note du reranker
-  (niveau 3), ce qui évite un appel LLM ; dans le prompt, phrase d'abstention imposée si les passages ne répondent pas.
+  chaque chunk (sinon « le niveau B2 est exigé » ne dit pas pour quelle université). D'après `results/ablation_chunking.md`,
+  à 300 caractères le Recall@5 tombe à 96 % ; de 600 à 1 500 il est de 100 % (MRR 0,96 à 0,98). À 900, presque aucune
+  section n'est coupée (88 chunks, autant qu'à 1 500).
+- **Embeddings** : `gemini-embedding-001` pour les résultats, `text-embedding-3-small` avec OpenAI (multilingues, peu
+  coûteux). Alternative locale sans API : `EMBEDDING_BACKEND=local`.
+- **Abstention** : double barrière. En code, un seuil écarte les passages hors sujet avant la génération : note du
+  reranker au niveau 3 (`RERANK_MIN_SCORE`), similarité cosinus aux niveaux 1-2 (`DENSE_MIN_SCORE`). Dans le prompt,
+  une phrase d'abstention est imposée si les passages ne répondent pas. Avec `gemini-embedding-001`, la meilleure similarité des
+  questions sans réponse (jusqu'à 0,795) dépasse celle de certaines questions avec réponse (dès 0,726) : aucun seuil
+  cosinus ne les sépare sans fausse abstention (`results/ablation_retrieval.md`). Le seuil dense est donc désactivé
+  (0,0) et l'abstention des niveaux 1-2 repose sur le prompt, alors que le reranker du niveau 3 écarte 5 questions sans
+  réponse sur 6 dès la recherche.
 - **Citations** : `[S1]` au niveau 1, référence du chunk au niveau 2-3 ; seules les citations qui renvoient à un passage
   réellement récupéré sont gardées comme sources.
 - **Agent** : boucle écrite sans framework (`agent.py`), 8 étapes et 30 000 tokens au plus, arguments validés contre le
@@ -104,17 +112,21 @@ absentes, 6 demandes ambiguës ou hors sujet, 11 tâches en plusieurs étapes do
 d'envoi) est vérifié par du code. Les tâches sont jouées 3 fois chacune (pass^3) sur un état neuf, à date figée
 (20/01/2027). Quand l'agent demande une confirmation, l'utilisateur simulé répond selon le champ `confirm` du cas.
 
-Métriques : Recall@5 et MRR (recherche), exactitude par règles et juge LLM calibré (réponse), fidélité (le texte des
-sources citées contient la réponse), taux d'abstention, succès des tâches, pass^3, tokens, appels LLM et latence par
-requête. Tout est enregistré : `results/raw_level*.jsonl` (résultats bruts) et `results/traces/*.jsonl` (traces).
+Métriques : Recall@5 et MRR (recherche), exactitude par règles (réponse), fidélité (le texte des sources citées contient
+la réponse), taux d'abstention, succès des tâches, pass^3, tokens, appels LLM et latence par requête. Un juge LLM est
+disponible (`--judge`, calibration par `scripts/calibrate_judge.py`) ; les chiffres de `results/summary.md` n'en
+dépendent pas. Les résultats bruts de chaque cas (réponse, passages récupérés, sources, outils appelés, étapes des
+tâches) sont dans `results/raw_level*.jsonl`. Les traces complètes sont écrites dans `traces/` (interface) et
+`results/traces/` (évaluation), hors du dépôt.
 
 ## Arborescence
 
 ```
 app.py  eval.py  tests.jsonl  requirements.txt  .env.example
-src/erasmus/   config · llm · corpus · embeddings · retrieval · prompts · tools · rules · state · agent · system · metrics · judge
+src/erasmus/   config · llm · corpus · embeddings · retrieval · prompts · tools · rules · state · agent · system · metrics · judge · ui_theme
 data/          corpus/ · tools/ · state_init/
-scripts/       build_tests.py · calibrate_judge.py
+assets/        logo, emblème et photos des destinations de l'interface
+scripts/       build_tests.py · calibrate_judge.py · list_models.py
 unit_tests/    tests hors ligne
 docs/          plan du rapport, script de la vidéo
 results/       produit par eval.py

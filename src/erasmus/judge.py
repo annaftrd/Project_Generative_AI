@@ -1,5 +1,5 @@
-"""Juge LLM (gpt-6-luna) pour l'exactitude et la fidélité. À calibrer sur 20 cas annotés à la main
-(scripts/calibrate_judge.py) avant d'en citer les chiffres."""
+"""Juge LLM (même modèle que l'assistant) pour l'exactitude et la fidélité. Ses chiffres ne valent qu'après calibration
+sur 20 cas annotés à la main (scripts/calibrate_judge.py)."""
 from __future__ import annotations
 
 import json
