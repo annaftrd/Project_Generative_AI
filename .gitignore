@@ -9,3 +9,6 @@ traces/
 results/fake/
 .DS_Store
 docs/
+
+# Video too large for GitHub (>100 MB)
+*.mp4
