@@ -10,7 +10,7 @@ service des relations internationales**, action irréversible qui attend la conf
 | Niveau | Ce qu'il fait | Où |
 |---|---|---|
 | 0 · LLM seul | prompt soigné, ni documents ni outils : la référence à battre | `system.py`, `prompts.py` |
-| 1 · RAG | chunks par section, embeddings, recherche dense, citations `[S1]`, abstention (seuil + consigne) | `corpus.py`, `retrieval.py`, `system.py` |
+| 1 · RAG | chunks par section, embeddings, recherche dense, citations `[S1]`, abstention (consigne ; seuil réglable) | `corpus.py`, `retrieval.py`, `system.py` |
 | 2 · Agent | 10 outils en schéma JSON classés par effet, boucle ReAct bornée écrite à la main, confirmation, règles métier en code | `agent.py`, `tools.py`, `rules.py` |
 | 3 · RAG avancé | l'agent du niveau 2 avec une recherche hybride dense + BM25 fusionnée par RRF, puis reranking LLM (HyDE en option) | `retrieval.py` |
 
@@ -23,19 +23,16 @@ python -m pip install -r requirements.txt
 cp .env.example .env               # puis renseigner une clé (voir ci-dessous)
 ```
 
-Le fichier `.env` est dans `.gitignore` : **ne jamais commiter la clé**. Trois fournisseurs possibles :
+Le fichier `.env` est dans `.gitignore` : **ne jamais commiter la clé**. Les résultats de `results/` ont été produits
+avec **Gemini** (offre gratuite) :
 
 | `LLM_PROVIDER` | Clé | Chat | Embeddings |
 |---|---|---|---|
-| `openai` | `OPENAI_API_KEY` (enseignant) | `gpt-6-luna` (seul modèle autorisé, imposé par `config.py`) | `text-embedding-3-small` |
-| `gemini` | `GEMINI_API_KEY` (gratuite, aistudio.google.com) | `CHAT_MODEL` (`gemini-3.5-flash-lite` dans `.env.example`) | `gemini-embedding-001` |
-| `mistral` | `MISTRAL_API_KEY` (pay-as-you-go) | `mistral-small-latest` | `mistral-embed` |
+| `gemini` | `GEMINI_API_KEY` (gratuite, aistudio.google.com) | `gemini-3.5-flash-lite` | `gemini-embedding-001` |
 
-La clé OpenAI de l'enseignant ayant expiré, les résultats de `results/` ont été produits avec **Gemini** (offre gratuite,
-chat `gemini-3.5-flash-lite`, embeddings `gemini-embedding-001`). `python scripts/list_models.py` liste les modèles
-accessibles avec la clé. L'offre gratuite limite le débit : le code espace les appels (`LLM_MIN_INTERVAL`, 4,5 s dans
-`.env.example`) et réessaie en cas d'erreur 429, donc l'évaluation complète prend de l'ordre d'une heure ou plus.
-Embeddings sans API : `EMBEDDING_BACKEND=local` (installer `sentence-transformers`).
+`python scripts/list_models.py` liste les modèles accessibles avec la clé. L'offre gratuite limite le débit : le code
+espace les appels (`LLM_MIN_INTERVAL`, 4,5 s dans `.env.example`) et réessaie en cas d'erreur 429, donc l'évaluation
+complète prend de l'ordre d'une heure ou plus.
 
 ## Utilisation
 
@@ -57,19 +54,16 @@ streamlit run app.py -- --fake          # démo de l'interface sans clé
 
 ```mermaid
 flowchart LR
-    U[Étudiant] --> UI[Streamlit app.py]
+    U[Étudiant] --> UI[Interface Streamlit]
     UI -->|niveau 0| L0[LLM seul]
-    UI -->|niveau 1| RAG[RAG dense + citations]
-    UI -->|niveaux 2-3| AG[Boucle agent bornée]
-    AG -->|lecture| T1[search_docs · list_partners · get_my_application · convert_currency · cost_of_living · search_trips · estimate_budget]
-    AG -->|écriture réversible| T2[set_choices · add_document]
-    AG -->|irréversible| GATE{Confirmation utilisateur + règles métier}
-    GATE --> T3[submit_application -> boîte d'envoi RI]
-    T1 --> RET[Recherche : dense niv. 2 / hybride + RRF + rerank niv. 3]
+    UI -->|niveau 1| RAG[RAG + citations]
+    UI -->|niveaux 2-3| AG[Agent ReAct]
+    AG --> LEC[Consulter : 7 outils de lecture]
+    AG --> MOD[Modifier le dossier : règles vérifiées par rules.py]
+    MOD --> ENV{Envoi : confirmation de l'étudiant}
+    AG --> RET[Recherche : dense niv. 2, hybride + reranker niv. 3]
     RAG --> RET
-    RET --> IDX[(Index : 13 documents, ~90 chunks)]
-    AG & RAG & L0 --> LLM["LLM de chat (Gemini, gpt-6-luna ou Mistral)"]
-    UI --> TR[(traces/*.jsonl)]
+    RET --> IDX[(13 documents, 88 passages)]
 ```
 
 ## Données
@@ -86,8 +80,7 @@ flowchart LR
   chaque chunk (sinon « le niveau B2 est exigé » ne dit pas pour quelle université). D'après `results/ablation_chunking.md`,
   à 300 caractères le Recall@5 tombe à 96 % ; de 600 à 1 500 il est de 100 % (MRR 0,96 à 0,98). À 900, presque aucune
   section n'est coupée (88 chunks, autant qu'à 1 500).
-- **Embeddings** : `gemini-embedding-001` pour les résultats, `text-embedding-3-small` avec OpenAI (multilingues, peu
-  coûteux). Alternative locale sans API : `EMBEDDING_BACKEND=local`.
+- **Embeddings** : `gemini-embedding-001` (multilingue, gratuit).
 - **Abstention** : double barrière. En code, un seuil écarte les passages hors sujet avant la génération : note du
   reranker au niveau 3 (`RERANK_MIN_SCORE`), similarité cosinus aux niveaux 1-2 (`DENSE_MIN_SCORE`). Dans le prompt,
   une phrase d'abstention est imposée si les passages ne répondent pas. Avec `gemini-embedding-001`, la meilleure similarité des
@@ -122,12 +115,11 @@ tâches) sont dans `results/raw_level*.jsonl`. Les traces complètes sont écrit
 ## Arborescence
 
 ```
-app.py  eval.py  tests.jsonl  requirements.txt  .env.example
+app.py  eval.py  tests.jsonl  requirements.txt  .env.example  FAUTRAD_PARRILLA_Rapport_ProjectGenAI.pdf
 src/erasmus/   config · llm · corpus · embeddings · retrieval · prompts · tools · rules · state · agent · system · metrics · judge · ui_theme
 data/          corpus/ · tools/ · state_init/
 assets/        logo, emblème et photos des destinations de l'interface
 scripts/       build_tests.py · calibrate_judge.py · list_models.py
 unit_tests/    tests hors ligne
-docs/          plan du rapport, script de la vidéo
 results/       produit par eval.py
 ```
