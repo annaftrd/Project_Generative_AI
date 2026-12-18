@@ -8,3 +8,6 @@ state/
 traces/
 results/fake/
 .DS_Store
+
+# Video too large for GitHub (>100 MB)
+*.mp4
