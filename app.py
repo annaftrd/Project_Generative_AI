@@ -82,7 +82,18 @@ def history_for_model() -> list[dict]:
     return [{"role": m["role"], "content": m["content"]} for m in ss.chat[-6:] if m["content"]]
 
 
+def present(answer: str, sources: list[dict]) -> str:
+    """Affichage seulement : remplace les références brutes ([S1], [doc#section-0]) par des pastilles numérotées.
+    Le texte transmis au modèle et à l'évaluation reste inchangé."""
+    for n, s in enumerate(sources, start=1):
+        answer = answer.replace(f"[{s['ref']}]", f" :blue-background[**{n}**]")
+    return answer
+
+
 def show_result(res) -> None:
+    if res.sources:
+        st.caption("Sources : " + " · ".join(f"**{n}** {s['title']} › {s['section']}"
+                                             for n, s in enumerate(res.sources, start=1)))
     cols = st.columns(4)
     cols[0].metric("Niveau", res.level)
     cols[1].metric("Tokens", res.total_tokens)
@@ -90,8 +101,8 @@ def show_result(res) -> None:
     cols[3].metric("Durée", f"{res.latency_s:.1f} s")
     if res.sources:
         with st.expander(f"Sources citées ({len(res.sources)})"):
-            for s in res.sources:
-                st.markdown(f"**[{s['ref']}] {s['title']} › {s['section']}**")
+            for n, s in enumerate(res.sources, start=1):
+                st.markdown(f":blue-background[**{n}**] **{s['title']} › {s['section']}**")
                 st.caption(s["text"])
     with st.expander("Trace de l'exécution"):
         for step in res.steps:
@@ -118,8 +129,9 @@ AVATARS = {"user": "🧑‍🎓", "assistant": str(EMBLEM) if EMBLEM.exists() el
 
 for m in ss.chat:
     with st.chat_message(m["role"], avatar=AVATARS[m["role"]]):
-        st.markdown(m["content"])
-        if m.get("result") is not None:
+        res = m.get("result")
+        st.markdown(present(m["content"] or "", res.sources) if res is not None else m["content"])
+        if res is not None:
             show_result(m["result"])
 
 # --- confirmation d'une action irréversible ---------------------------------------------------------
@@ -134,8 +146,16 @@ if ss.pending is not None:
     if c2.button("❌ Annuler"):
         decision = False
     if decision is not None:
-        res = a.confirm(ss.pending.run_id, decision)
-        ss.pending = None
+        # On retire la demande avant l'appel (lent) : un second clic pendant l'exécution ne la rejoue pas.
+        pending, ss.pending = ss.pending, None
+        try:
+            with st.spinner("Exécution de l'action…"):
+                res = a.confirm(pending.run_id, decision)
+        except KeyError:  # demande déjà traitée (double clic) ou perdue (application relancée)
+            ss.chat.append({"role": "assistant", "result": None, "content":
+                            "Cette demande de confirmation a déjà été traitée ou a expiré. "
+                            "Vérifiez le statut du dossier dans la barre latérale et reposez la question si besoin."})
+            st.rerun()
         record(res)
         if res.status == "awaiting_confirmation":
             ss.pending = res
