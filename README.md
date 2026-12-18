@@ -3,6 +3,8 @@
 Projet du mineur IA générative 2026 (parcours Texte), PARRILLA Jade et FAUTRAD Annabelle, ING5 Gr01.
 Thème : **Préparer son Erasmus**. Extension : **RAG avancé**.
 
+🎬 **Vidéo de démonstration** : [youtu.be/komHI84Z-a4](https://youtu.be/komHI84Z-a4)
+
 L'assistant répond aux questions d'un étudiant de l'ESIN (école fictive) sur sa mobilité Erasmus+ et accomplit des tâches
 sur son dossier de candidature : choisir ses vœux, estimer son budget, trouver un trajet, puis **envoyer le dossier au
 service des relations internationales**, action irréversible qui attend la confirmation de l'utilisateur.
