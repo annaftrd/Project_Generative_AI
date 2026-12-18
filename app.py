@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -85,9 +86,15 @@ def history_for_model() -> list[dict]:
 def present(answer: str, sources: list[dict]) -> str:
     """Affichage seulement : remplace les références brutes ([S1], [doc#section-0]) par des pastilles numérotées.
     Le texte transmis au modèle et à l'évaluation reste inchangé."""
-    for n, s in enumerate(sources, start=1):
-        answer = answer.replace(f"[{s['ref']}]", f" :blue-background[**{n}**]")
-    return answer
+    num = {s["ref"]: n for n, s in enumerate(sources, start=1)}
+
+    def badge(m: re.Match) -> str:  # gère aussi [ref1, ref2] ; laisse intacts les crochets sans référence connue
+        refs = [r.strip() for r in m.group(1).split(",")]
+        if not all(r in num for r in refs):
+            return m.group(0)
+        return "".join(f" :blue-background[**{num[r]}**]" for r in refs)
+
+    return re.sub(r"\[([^\[\]]+)\]", badge, answer)
 
 
 def show_result(res) -> None:

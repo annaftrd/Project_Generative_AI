@@ -27,9 +27,10 @@ PROVIDERS = {
     # Mistral (offre Experiment, cf. TP RAG). mistral-embed donne des cosinus élevés même entre textes sans rapport :
     # seuil dense désactivé par défaut, l'abstention repose sur le prompt (calibration : --ablation retrieval).
     "mistral": {"chat": "mistral-small-latest", "embed": "mistral-embed", "dense_min": "0.0", "min_interval": "1.2"},
-    # Gemini (clé gratuite Google AI Studio, ~10 requêtes/min). Les scores cosinus des questions avec et sans réponse se
-    # chevauchent (results/ablation_retrieval.md) : seuil dense désactivé. Modèles disponibles : scripts/list_models.py.
-    "gemini": {"chat": "gemini-2.5-flash", "embed": "gemini-embedding-001", "dense_min": "0.0", "min_interval": "6.5"},
+    # Gemini (clé gratuite Google AI Studio ; gemini-3.5-flash-lite : 15 requêtes/min, 500/jour), modèle des résultats.
+    # Les scores cosinus des questions avec et sans réponse se chevauchent (results/ablation_retrieval.md) : seuil dense
+    # désactivé. Modèles disponibles : scripts/list_models.py.
+    "gemini": {"chat": "gemini-3.5-flash-lite", "embed": "gemini-embedding-001", "dense_min": "0.0", "min_interval": "4.5"},
 }
 
 
